@@ -1,0 +1,21 @@
+name: Checks
+# A second look at what scripts/test.sh already checked on the author's Mac. Kept
+# to that script, because waiting minutes for a GitHub Mac slowed every change.
+# The slow release build and first install are in installer.yml.
+on:
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**']
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    # The app uses macOS 27 APIs, so it needs that SDK.
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core checks and app build
+        run: scripts/test.sh

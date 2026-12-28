@@ -1,0 +1,69 @@
+name: Installer
+# Builds the real installer and installs it on a Mac that has never seen Goatd.
+# Takes minutes, so it runs only for changes to how Goatd is packaged or launched,
+# or to the keep awake helper, which only a throwaway Mac can test safely.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/installer.yml
+      - Package.swift
+      - Resources/**
+      - scripts/build_app.sh
+      - scripts/build_dmg.sh
+      - Sources/Goatd/App/**
+      - Sources/Goatd/Services/LidGuard.swift
+permissions:
+  contents: read
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    # The app uses macOS 27 APIs, so it needs that SDK.
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      # Signed ad hoc here. scripts/release.sh builds the one people download.
+      - name: Build the installer
+        run: scripts/build_dmg.sh
+      # The runner has never seen Goatd, so this is a first install: drag to
+      # Applications, open, and it must still be running after its first window.
+      - name: Install from the installer
+        run: |
+          hdiutil attach -nobrowse -readonly -mountpoint "$RUNNER_TEMP/installer" dist/Goatd.dmg
+          test "$(readlink "$RUNNER_TEMP/installer/Applications")" = /Applications
+          ditto "$RUNNER_TEMP/installer/Goatd.app" /Applications/Goatd.app
+          hdiutil detach "$RUNNER_TEMP/installer"
+          codesign --verify --strict /Applications/Goatd.app
+          archs=$(lipo -archs /Applications/Goatd.app/Contents/MacOS/Goatd)
+          [[ "$archs" == *arm64* && "$archs" == *x86_64* ]]
+          open /Applications/Goatd.app
+          sleep 5
+          pgrep -x Goatd
+          pkill -x Goatd
+      # No window. All sleep must be off while the helper holds, and back on after.
+      # Over a pipe, as in the app.
+      - name: Keep awake helper
+        shell: python3 {0}
+        run: |
+          import subprocess, time
+          def sleep_disabled():
+              out = subprocess.run(["ioreg", "-r", "-c", "IOPMrootDomain", "-d", "1"], capture_output=True, text=True).stdout
+              return '"SleepDisabled" = Yes' in out
+          helper = subprocess.Popen(["/Applications/Goatd.app/Contents/MacOS/Goatd", "--lid-guard"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+          said = helper.stdout.readline()
+          held = sleep_disabled()
+          helper.stdin.close()
+          time.sleep(3)
+          released = not sleep_disabled()
+          # This Mac has a display and power, so the helper goes on waiting for undocking.
+          helper.kill()
+          print("said", said, "held", held, "released", released)
+          assert said == b"held\n" and held and released
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Goatd
+          path: dist/Goatd.dmg
+          retention-days: 7

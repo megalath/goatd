@@ -1,0 +1,32 @@
+name: Update
+# Updates a running Goatd on a Mac that is thrown away afterwards. Runs only when the
+# updater changes, because it takes minutes and nothing else can break it.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/update.yml
+      - scripts/test_update.sh
+      - Sources/Goatd/Services/Updater.swift
+      - Sources/GoatdCore/AppRelease.swift
+permissions:
+  contents: read
+concurrency:
+  group: update-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac:
+    # The app uses macOS 27 APIs, so it needs that SDK.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update from one version to the next
+        run: scripts/test_update.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: refused
+          path: ${{ runner.temp }}/refused.png
+          if-no-files-found: ignore
+          retention-days: 7
