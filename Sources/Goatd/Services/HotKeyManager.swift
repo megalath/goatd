@@ -17,6 +17,9 @@ final class HotKeyManager {
     var onRegistrationChanged: ((Set<HotKeyTarget>) -> Void)?
     private var blocked: Set<HotKeyTarget> = []
     private var nextID: UInt32 = 1
+    /// A top-row key was pressed while a page listens for a new shortcut.
+    var onMediaKeyCaptured: ((KeyCombo) -> Void)?
+    private lazy var mediaKeys = MediaKeyTap { [weak self] in self?.handleMediaKey($0) }
 
     init(onAction: @escaping (HotKeyTarget) -> Void) {
         self.onAction = onAction
@@ -46,12 +49,30 @@ final class HotKeyManager {
         reloadRegistrations()
     }
 
+    /// Top-row keys start working once Accessibility is allowed.
+    func retryMediaKeys() {
+        if blocked.contains(where: { currentHotkeys[$0]?.isMediaKey == true }) { reloadRegistrations() }
+    }
+
+    private func handleMediaKey(_ combo: KeyCombo) {
+        if suspended {
+            onMediaKeyCaptured?(combo)
+        } else if let target = currentHotkeys.first(where: { $0.value == combo })?.key {
+            onAction(target)
+        }
+    }
+
     private func reloadRegistrations() {
         unregisterAll()
-        guard !suspended else { return }
+        guard !suspended else {
+            _ = mediaKeys.update(wanted: [], learns: true)
+            return
+        }
         blocked.removeAll()
         defer { onRegistrationChanged?(blocked) }
-        for (target, combo) in currentHotkeys where combo.isValid {
+        let media = currentHotkeys.filter(\.value.isMediaKey)
+        if !mediaKeys.update(wanted: Set(media.values), learns: false) { blocked.formUnion(media.keys) }
+        for (target, combo) in currentHotkeys where combo.isValid && !combo.isMediaKey {
             register(combo, for: target)
         }
     }

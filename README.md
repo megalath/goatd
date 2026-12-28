@@ -102,9 +102,9 @@ You can change all of them on Goatd's **Hotkeys** page.
 
 ### Your own hotkeys
 
-On the **Hotkeys** page, click **Add hotkey** to paste text you use often, such as your email address, or to open an app, a file or a website. Then click **Set keys** and press the keys you want. An F-key works on its own. On most Mac keyboards you also hold <kbd>fn</kbd>, unless you turn on **Use F1, F2, etc. keys as standard function keys** in System Settings.
+On the **Hotkeys** page, click **Add hotkey** to paste text you use often, such as your email address, or to open an app, a file or a website. Then click **Set keys** and press the keys you want. A single top-row key works, with or without <kbd>fn</kbd>. It then stops doing its usual job, such as Dictation or volume. Other keys need <kbd>⌘</kbd>, <kbd>⌥</kbd> or <kbd>⌃</kbd>.
 
-Pasting needs the Accessibility permission. The text is saved unencrypted on your Mac, so do not use it for passwords.
+Pasting, and top-row keys without <kbd>fn</kbd>, need the Accessibility permission. The text is saved unencrypted on your Mac, so do not use it for passwords.
 
 ## Update
 

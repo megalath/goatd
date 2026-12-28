@@ -292,6 +292,10 @@ do {
     c.expect(f5.isValid && !KeyCombo(keyCode: 0).isValid && !KeyCombo(keyCode: 0, shift: true).isValid, "an F-key works alone, a letter does not")
     c.equal(own.assign(f5, to: .custom(greeting.id)), [], "free keys are taken from nobody")
     c.equal(own.assign(f5, to: .custom(site.id)), [.custom(greeting.id)], "keys move from one custom hotkey to another")
+    c.equal(MediaKey.code(keyCode: 176).map { KeyCombo(keyCode: $0) }?.displayString, "Dictation", "a top-row key has a name")
+    c.expect(KeyCombo(keyCode: 176).isValid && KeyCombo(keyCode: 176).isMediaKey && !f5.isMediaKey, "a top-row key works alone")
+    c.equal(MediaKey.code(keyCode: 144), MediaKey.code(systemKey: 2), "both forms of a brightness key are one key")
+    c.expect((UInt32(0)...127).allSatisfy { MediaKey.code(keyCode: $0) == nil }, "no ordinary key counts as a top-row key")
     let area = KeyCombo(keyCode: 19, command: true, shift: true)
     c.equal(own.assign(area, to: .custom(greeting.id)), [.action(.shootArea)], "keys move from an action to a custom hotkey")
     let ownAgain = try JSONDecoder().decode(AppPreferences.self, from: JSONEncoder().encode(own))
@@ -303,7 +307,7 @@ do {
     let long = String(repeating: "abc👨‍👩‍👧‍👦é", count: 12)
     c.equal(TypedText.pieces(long).joined(), long, "typed pieces add up to the text")
     c.expect(TypedText.pieces(long).allSatisfy { $0.utf16.count <= TypedText.eventLimit }, "each typed piece fits one event")
-    c.expect(TypedText.canType("hello@example.com") && !TypedText.canType("a\nb"), "text with line breaks is not typed")
+    c.expect(TypedText.canType("hello@example.com") && !["a\nb", "teh end", "it's", "a--b"].contains(where: TypedText.canType), "text that apps would change is not typed")
 
     var saved = AppPreferences()
     saved.recordingMode = .screen

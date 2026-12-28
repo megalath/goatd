@@ -164,7 +164,8 @@ private struct ShortcutRow: View {
 
     var body: some View {
         let listening = app.capturingHotKey == .action(action)
-        let taken = app.blockedHotKeys.contains(.action(action))
+        let problem = app.blockedReason(for: .action(action))
+        let taken = problem != nil
         let combo = app.prefs.hotkey(for: action)?.displayString
         let keys = combo ?? "Not set"
         Button {
@@ -176,8 +177,8 @@ private struct ShortcutRow: View {
                 GoatIcon(symbol: action.symbol, size: 28).frame(width: 18)
                 Text(action.title).font(.system(size: 13, weight: .medium))
                 Spacer(minLength: 12)
-                if taken, !listening {
-                    Label("Used by another app", systemImage: "exclamationmark.triangle")
+                if let problem, !listening {
+                    Label(problem, systemImage: "exclamationmark.triangle")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(GoatTheme.ink)
                         .padding(.trailing, 4)
@@ -201,7 +202,7 @@ private struct ShortcutRow: View {
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help(detail)
-        .accessibilityLabel("\(action.title) shortcut, \(listening ? "press new keys" : keys)\(taken ? ", used by another app" : "")")
+        .accessibilityLabel("\(action.title) shortcut, \(listening ? "press new keys" : keys)\(problem.map { ", \($0)" } ?? "")")
     }
 }
 

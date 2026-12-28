@@ -38,12 +38,15 @@ public struct KeyCombo: Codable, Hashable, Sendable {
         self.init(keyCode: keyCode, modifierFlags: flags)
     }
 
-    /// F-keys work alone. Any other key needs Command, Option, or Control: alone or
+    /// F-keys and the other top-row keys work alone. Any other key needs Command, Option, or Control: alone or
     /// with Shift it would swallow ordinary typing.
     public var isValid: Bool {
-        KeyName.isFunctionKey(keyCode)
+        KeyName.isFunctionKey(keyCode) || isMediaKey
             || modifierFlags & (KeyModifiers.command | KeyModifiers.option | KeyModifiers.control) != 0
     }
+
+    /// A top-row key without fn. Only an event tap can receive it.
+    public var isMediaKey: Bool { MediaKey.name(for: keyCode) != nil }
 
     public var displayString: String {
         var result = ""
@@ -78,7 +81,7 @@ public enum KeyName {
     ]
 
     public static func name(for keyCode: UInt32) -> String {
-        names[keyCode] ?? "Key \(keyCode)"
+        names[keyCode] ?? MediaKey.name(for: keyCode) ?? "Key \(keyCode)"
     }
 
     /// F1 to F20.
