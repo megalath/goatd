@@ -5,3 +5,12 @@ node_modules/
 .DS_Store
 .build/
 dist/
+
+# What people put into their own Goatd. scripts/private_data_guard.py refuses these too.
+Goatd Screenshot *
+Goatd Recording *
+Goatd Screen *
+Goatd Camera *
+preferences*.json
+com.megalath.goatd*.plist
+[0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F][0-9A-F]-*-*-*-*/

@@ -12,6 +12,8 @@
 - `./scripts/update.sh`: gets the newest code, then builds, installs and reopens Goatd. Edits and commits
   of your own are kept.
 - `./scripts/test.sh`: core checks and an app build, in about 10 seconds.
+- `./scripts/install_hooks.sh`: makes git refuse a commit or push that contains your own Goatd hotkeys, settings
+  or captures. `test.sh` runs it for you.
 - `./scripts/test_update.sh`: updates a running Goatd. Only on a GitHub Mac, where the Update check runs it.
 - `./scripts/build_dmg.sh`: builds `dist/Goatd.dmg`, the installer, for Apple silicon and Intel.
 
