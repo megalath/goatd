@@ -11,6 +11,7 @@ on:
       - Resources/**
       - scripts/build_app.sh
       - scripts/build_dmg.sh
+      - scripts/update.sh
       - Sources/Goatd/App/**
       - Sources/Goatd/Services/LidGuard.swift
 permissions:
@@ -25,6 +26,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The update below fetches from this copy, and git refuses a partial one.
+          fetch-depth: 0
       # Signed ad hoc here. scripts/release.sh builds the one people download.
       - name: Build the installer
         run: scripts/build_dmg.sh
@@ -62,6 +66,34 @@ jobs:
           helper.kill()
           print("said", said, "held", held, "released", released)
           assert said == b"held\n" and held and released
+      # The hardest case: a copy with unrelated history, from before the script existed,
+      # without a signing certificate, while Goatd is open.
+      - name: Update a copy built from source
+        run: |
+          git checkout -B main
+          git init -q -b main "$RUNNER_TEMP/copy"
+          cd "$RUNNER_TEMP/copy"
+          git remote add origin "$GITHUB_WORKSPACE"
+          mkdir scripts
+          echo old | tee README.md scripts/build_app.sh
+          git add .
+          git -c user.name=Test -c user.email=test@example.com commit -qm Old
+          echo mine > notes.txt
+          open /Applications/Goatd.app
+          sleep 5
+          before=$(pgrep -x Goatd)
+          git fetch -q origin
+          git show origin/main:scripts/update.sh | bash
+          sleep 5
+          after=$(pgrep -x Goatd)
+          echo "process $before then $after"
+          [ "$(echo "$after" | wc -l)" -eq 1 ]
+          [ "$after" != "$before" ]
+          cmp dist/Goatd.app/Contents/MacOS/Goatd /Applications/Goatd.app/Contents/MacOS/Goatd
+          [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ]
+          [ "$(git show "$(git branch --list 'before-update-*' --format='%(refname)'):README.md")" = old ]
+          [ "$(cat notes.txt)" = mine ]
+          pkill -x Goatd
       - uses: actions/upload-artifact@v4
         with:
           name: Goatd
