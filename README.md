@@ -108,6 +108,8 @@ Pasting needs the Accessibility permission. The text is saved unencrypted on you
 
 ## Update
 
+If you built Goatd yourself, see [Update your build](#update-your-build).
+
 When a new version is out, the goat in your menu bar gets a dot. Click **Update to Goatd** in its menu, or the **Update** button in the Goatd window. Goatd downloads the new version, checks that it is genuine, installs it and opens again. Your settings and captures stay.
 
 Goatd 0.2.0 does not have this button yet. To move on from it:
@@ -181,7 +183,23 @@ This takes a few Terminal commands and no Apple developer account. You need Appl
 
    Ignore the warnings. If macOS asks whether `codesign` may use the key, enter your Mac password and choose **Always Allow**. It is done when you see `Installed /Applications/Goatd.app`.
 
-To update, run `git pull` and repeat step 4. The **Update** button works too. It replaces your build with the download.
+### Update your build
+
+Finish any recording, then run this in the `goatd` folder:
+
+```bash
+./scripts/update.sh
+```
+
+It gets the newest code, builds it, installs it and opens Goatd again. If you changed the code, your changes are never thrown away.
+
+If it says `no such file or directory`, your copy is older than the script. Run this once instead:
+
+```bash
+git fetch origin && git show origin/main:scripts/update.sh | bash
+```
+
+The **Update** button works too. It replaces your build with the download.
 
 ## Development
 

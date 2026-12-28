@@ -9,6 +9,8 @@
 - `./scripts/make_signing_identity.sh`: run once per Mac. Creates the "Goatd Local" certificate, so
   macOS keeps the Screen Recording permission when Goatd is rebuilt.
 - `./scripts/build_app.sh --install`: builds, signs and copies Goatd to `/Applications`.
+- `./scripts/update.sh`: gets the newest code, then builds, installs and reopens Goatd. Edits and commits
+  of your own are kept.
 - `./scripts/test.sh`: core checks and an app build, in about 10 seconds.
 - `./scripts/test_update.sh`: updates a running Goatd. Only on a GitHub Mac, where the Update check runs it.
 - `./scripts/build_dmg.sh`: builds `dist/Goatd.dmg`, the installer, for Apple silicon and Intel.
