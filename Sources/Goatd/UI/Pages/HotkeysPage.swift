@@ -26,6 +26,8 @@ struct HotkeysPage: View {
             app.refreshPermissions()
         }
         .onDisappear { app.cancelHotKeyCapture() }
+        // A blinking cursor beside "Press keys…" says that typing goes there.
+        .onChange(of: app.capturingHotKey) { if app.capturingHotKey != nil { focused = nil } }
     }
 
     // MARK: - The user's own
@@ -55,11 +57,9 @@ struct HotkeysPage: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(app.hotKeyNotice ?? "Click the keys to change them. A single F-key works too. Esc cancels, Delete clears.")
-                        .foregroundStyle(app.hotKeyNotice == nil ? GoatTheme.mutedText : GoatTheme.ink)
-                    if !Self.functionKeysAreDirect {
-                        Text("F-keys on this Mac control brightness and sound unless you also hold fn. To use one alone, turn on “Use F1, F2, etc. keys as standard function keys” in System Settings → Keyboard → Keyboard Shortcuts → Function Keys.")
-                    }
+                    let result = app.capturingHotKey == nil ? app.hotKeyNotice : nil
+                    Text(result ?? "Click the keys to change them. A single top-row key works, with or without fn. It then stops doing its usual job, such as volume.")
+                        .foregroundStyle(result == nil ? GoatTheme.mutedText : GoatTheme.ink)
                     if pastesText {
                         Text("⌥Return adds a line. Text is saved unencrypted on this Mac, so do not use it for passwords.")
                     }
@@ -72,11 +72,6 @@ struct HotkeysPage: View {
     }
 
     private var pastesText: Bool { app.prefs.customHotkeys.contains { $0.kind == .pasteText } }
-
-    /// The macOS setting that makes F1 send F1 without fn.
-    private static var functionKeysAreDirect: Bool {
-        UserDefaults.standard.bool(forKey: "com.apple.keyboard.fnState")
-    }
 
     private func add(_ kind: CustomHotkey.Kind) {
         let hotkey = CustomHotkey(kind: kind)
@@ -100,7 +95,11 @@ struct HotkeysPage: View {
                         Button("Change…") { app.chooseFile(for: hotkey.id) }.buttonStyle(SecondaryButtonStyle())
                     }
                 }
-                if app.blockedHotKeys.contains(.custom(hotkey.id)) { TakenNote() }
+                if let note = note(for: .custom(hotkey.id)) {
+                    HotkeyNote(text: note)
+                } else if hotkey.combo == nil {
+                    HotkeyNote(text: hotkey.isEmpty ? "Fill this in, then press Return to choose a key." : "No key yet, so this does nothing. Click Set keys.")
+                }
             }
             Spacer(minLength: 12)
             HotkeyKeys(target: .custom(hotkey.id))
@@ -129,6 +128,18 @@ struct HotkeysPage: View {
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(GoatTheme.hairline, lineWidth: 1))
             .frame(maxWidth: 460)
             .focused($focused, equals: hotkey.id)
+            // Text alone does nothing, so Return goes on to the missing half. It also
+            // leaves the field: Return selects all of it, and typing on would erase it.
+            .onSubmit {
+                focused = nil
+                if hotkey.combo == nil { app.beginHotKeyCapture(for: .custom(hotkey.id)) }
+            }
+    }
+
+    /// What to do next, or what is wrong, right at the hotkey it is about.
+    private func note(for target: HotKeyTarget) -> String? {
+        guard app.capturingHotKey == target else { return app.blockedReason(for: target) }
+        return app.hotKeyNotice ?? "Press a top-row key, or any key with ⌘, ⌥ or ⌃. Esc cancels, Delete clears."
     }
 
     // MARK: - Goatd's actions
@@ -146,8 +157,8 @@ struct HotkeysPage: View {
                         GoatIcon(symbol: action.symbol, size: 32)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(action.title).font(.system(size: 13, weight: .medium))
-                            if app.blockedHotKeys.contains(.action(action)) {
-                                TakenNote()
+                            if let note = note(for: .action(action)) {
+                                HotkeyNote(text: note)
                             } else {
                                 Text(action.groupTitle).font(.system(size: 11)).foregroundStyle(GoatTheme.mutedText)
                             }
@@ -179,9 +190,11 @@ private struct HotkeyRows<Item: Identifiable, Content: View>: View {
     }
 }
 
-private struct TakenNote: View {
+private struct HotkeyNote: View {
+    let text: String
+
     var body: some View {
-        Label("Used by another app", systemImage: "exclamationmark.triangle")
+        Label(text, systemImage: "exclamationmark.circle")
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(GoatTheme.ink)
     }

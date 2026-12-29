@@ -77,9 +77,12 @@ public enum TypedText {
         return pieces
     }
 
-    /// Typed, a line break can send a chat message and a tab can leave the field.
-    /// Such text has to be pasted from the clipboard instead.
+    /// Whether typing gives exactly this text. A typed line break can send a chat
+    /// message and a tab can leave the field. Apps also autocorrect typed words at a
+    /// space, and replace quotes and double hyphens. Pasted text is left alone.
     public static func canType(_ text: String) -> Bool {
-        !text.contains { $0.isNewline || $0 == "\t" }
+        !text.contains("--") && !text.contains("..") && text.allSatisfy {
+            $0.isLetter || $0.isNumber || "@._+-/:#!$%&=?~*^".contains($0)
+        }
     }
 }

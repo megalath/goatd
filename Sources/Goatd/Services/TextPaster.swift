@@ -4,10 +4,10 @@ import GoatdCore
 
 /// Puts saved text into the field the user is typing in, for a custom hotkey.
 ///
-/// One line of text is sent as keyboard events. That leaves the clipboard alone,
-/// and putting the clipboard back would mean reading it, which macOS may ask the
-/// user about. Text with line breaks has to go through the clipboard, because a
-/// typed line break sends the message in most chat apps.
+/// One word, such as an email address, is sent as keyboard events. That leaves the
+/// clipboard alone, and putting the clipboard back would mean reading it, which macOS
+/// may ask the user about. Everything else has to go through the clipboard, because
+/// apps autocorrect typed words and a typed line break sends most chat messages.
 /// Both need the Accessibility permission; the caller checks it.
 @MainActor
 final class TextPaster {

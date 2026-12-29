@@ -81,6 +81,9 @@ final class AppState: ObservableObject {
         hotKeyManager?.onRegistrationChanged = { [weak self] blocked in
             Task { @MainActor [weak self] in self?.blockedHotKeys = blocked }
         }
+        hotKeyManager?.onMediaKeyCaptured = { [weak self] combo in
+            MainActor.assumeIsolated { self?.finishHotKeyCapture(with: combo) }
+        }
         hotKeyManager?.apply(hotkeys: loaded.combos)
         screenshots.preferences = loaded
 
@@ -209,6 +212,7 @@ final class AppState: ObservableObject {
     /// foreground. Picks up permission changes made in System Settings.
     func handleAppActivated() {
         permissions.refresh()
+        hotKeyManager?.retryMediaKeys()
         camera.refreshDevices()
         screenshots.history.findRestored()
         if section == .recorder {
@@ -655,6 +659,8 @@ final class AppState: ObservableObject {
     }
 
     func cancelHotKeyCapture() {
+        // Advice about the key to press makes no sense once nothing is listening.
+        if capturingHotKey != nil { hotKeyNotice = nil }
         endHotKeyCapture()
     }
 
@@ -691,17 +697,27 @@ final class AppState: ObservableObject {
         )
         guard combo.isValid else {
             NSSound.beep()
-            hotKeyNotice = "Use an F-key, or include ⌘, ⌥ or ⌃."
+            hotKeyNotice = "That key alone would block normal typing. Hold ⌘, ⌥ or ⌃ with it, or press a top-row key."
             return true
         }
+        finishHotKeyCapture(with: combo)
+        return true
+    }
 
+    private func finishHotKeyCapture(with combo: KeyCombo) {
+        guard let target = capturingHotKey else { return }
         let losing = prefs.assign(combo, to: target)
         endHotKeyCapture()
         hotKeyNotice = "\(prefs.title(for: target)) → \(combo.displayString)"
         if !losing.isEmpty {
             hotKeyNotice! += " · unassigned from \(losing.map(prefs.title).joined(separator: ", "))"
         }
-        return true
+    }
+
+    /// Why macOS does not give Goatd this hotkey's keys, or nil when it does.
+    func blockedReason(for target: HotKeyTarget) -> String? {
+        guard blockedHotKeys.contains(target) else { return nil }
+        return prefs.combo(for: target)?.isMediaKey == true ? "Allow Accessibility to use this key" : "Used by another app"
     }
 
     private func endHotKeyCapture() {
