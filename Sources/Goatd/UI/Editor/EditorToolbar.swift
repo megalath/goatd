@@ -53,17 +53,17 @@ struct EditorToolbar: View {
             // The menu at the end has 6 points of its own, so this lines up with Save.
             .padding(.trailing, 8)
             .frame(height: 40)
-            .background(Color.primary.opacity(0.035))
+            .background(GoatTheme.field)
         }
         .frame(height: Self.height)
         .tint(GoatTheme.control)
         .lineLimit(1)
-        .background(.bar)
+        .background(GoatTheme.card)
         .overlay(alignment: .bottom) { Divider() }
     }
 
     private var separator: some View {
-        Rectangle().fill(Color.primary.opacity(0.12)).frame(width: 1, height: 20)
+        Rectangle().fill(GoatTheme.hairline).frame(width: 1, height: 20)
     }
 
     private func toolButton(_ tool: EditorTool) -> some View {
@@ -71,13 +71,14 @@ struct EditorToolbar: View {
             Image(systemName: tool.symbol)
                 .font(.system(size: 14, weight: .medium))
                 .frame(width: 30, height: 30)
-                .foregroundStyle(session.tool == tool ? GoatTheme.paper : GoatTheme.ink.opacity(0.82))
+                .foregroundStyle(session.tool == tool ? GoatTheme.paper : GoatTheme.ink)
                 .background(session.tool == tool ? GoatTheme.ink : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .hoverTip(tool.title, keys: String(tool.key).uppercased(), detail: tool.explanation)
         .accessibilityLabel(tool.title)
+        .accessibilityAddTraits(session.tool == tool ? .isSelected : [])
     }
 
     private var output: some View {

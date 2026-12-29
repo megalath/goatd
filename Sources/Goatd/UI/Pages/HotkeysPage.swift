@@ -11,7 +11,7 @@ struct HotkeysPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                PageTitle(title: "Hotkeys", subtitle: "Work anywhere on the Mac, in every app.")
+                PageTitle(title: "Hotkeys", subtitle: "These shortcuts work across all apps.")
                 customCard
                 goatdCard
             }
@@ -34,7 +34,7 @@ struct HotkeysPage: View {
         GoatCard(padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    SectionHeader(title: "Your hotkeys", subtitle: "Paste text you use often, or open an app or a website.")
+                    SectionHeader(title: "Your hotkeys", subtitle: "Paste text or open apps, files and websites.")
                     Spacer(minLength: 12)
                     Menu("Add hotkey") {
                         Button("Paste text") { add(.pasteText) }
@@ -55,10 +55,10 @@ struct HotkeysPage: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(app.hotKeyNotice ?? "Click the keys to change them. A single F-key works too. Esc cancels, Delete clears.")
+                    Text(app.hotKeyNotice ?? "Click a shortcut to edit it. Press Esc to cancel or Delete to clear.")
                         .foregroundStyle(app.hotKeyNotice == nil ? GoatTheme.mutedText : GoatTheme.ink)
                     if !Self.functionKeysAreDirect {
-                        Text("F-keys on this Mac control brightness and sound unless you also hold fn. To use one alone, turn on “Use F1, F2, etc. keys as standard function keys” in System Settings → Keyboard → Keyboard Shortcuts → Function Keys.")
+                        Text("Hold fn when pressing an F-key, or enable standard function keys in System Settings → Keyboard → Keyboard Shortcuts → Function Keys.")
                     }
                     if pastesText {
                         Text("⌥Return adds a line. Text is saved unencrypted on this Mac, so do not use it for passwords.")
@@ -125,7 +125,7 @@ struct HotkeysPage: View {
             .font(.system(size: 13))
             .padding(.horizontal, 9)
             .padding(.vertical, 6)
-            .background(GoatTheme.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .background(GoatTheme.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(GoatTheme.hairline, lineWidth: 1))
             .frame(maxWidth: 460)
             .focused($focused, equals: hotkey.id)
@@ -137,7 +137,7 @@ struct HotkeysPage: View {
         GoatCard(padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    SectionHeader(title: "Goatd", subtitle: "Screenshots, recording and everything else Goatd does.")
+                    SectionHeader(title: "Goatd shortcuts")
                     Spacer(minLength: 12)
                     Button("Reset to defaults") { app.resetHotKeys() }.buttonStyle(SecondaryButtonStyle())
                 }
@@ -148,8 +148,6 @@ struct HotkeysPage: View {
                             Text(action.title).font(.system(size: 13, weight: .medium))
                             if app.blockedHotKeys.contains(.action(action)) {
                                 TakenNote()
-                            } else {
-                                Text(action.groupTitle).font(.system(size: 11)).foregroundStyle(GoatTheme.mutedText)
                             }
                         }
                         Spacer(minLength: 12)
@@ -170,12 +168,9 @@ private struct HotkeyRows<Item: Identifiable, Content: View>: View {
         VStack(spacing: 0) {
             ForEach(items) { item in
                 if item.id != items.first?.id { Divider().overlay(GoatTheme.hairline) }
-                content(item).padding(.vertical, 10)
+                content(item).padding(.vertical, 7)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
-        .background(GoatTheme.field.opacity(0.55), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -200,13 +195,13 @@ private struct HotkeyKeys: View {
         } label: {
             Text(listening ? "Press keys…" : keys ?? "Set keys")
                 .font(.system(size: 12, weight: .semibold, design: .monospaced))
-                .foregroundStyle(listening || keys != nil ? GoatTheme.ink : GoatTheme.mutedText)
+                .foregroundStyle(listening ? GoatTheme.paper : (keys != nil ? GoatTheme.ink : GoatTheme.mutedText))
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .frame(minWidth: 104)
-                .background(GoatTheme.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background(listening ? GoatTheme.ink : GoatTheme.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
                         .strokeBorder(listening ? GoatTheme.ink : GoatTheme.hairline, lineWidth: listening ? 1.5 : 1)

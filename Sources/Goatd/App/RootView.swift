@@ -8,6 +8,8 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var app: AppState
 
+    @ViewState private var hoveredSection: AppSection?
+
     var body: some View {
         HStack(spacing: 0) {
             sidebar
@@ -33,10 +35,9 @@ struct RootView: View {
                 .padding(.top, 42)
                 .padding(.bottom, 22)
 
-            VStack(spacing: 4) {
-                ForEach(AppSection.allCases) { section in
-                    sidebarRow(section)
-                }
+            VStack(alignment: .leading, spacing: 24) {
+                navigationGroup("Workspace", sections: [.capture, .recorder, .library])
+                navigationGroup("Preferences", sections: [.hotkeys, .mouseKeyboard, .settings])
             }
             .padding(.horizontal, 12)
 
@@ -59,21 +60,30 @@ struct RootView: View {
 
     private var brand: some View {
         HStack(spacing: 11) {
-            GoatLogo(size: 36)
-            VStack(alignment: .leading, spacing: 0) {
-                Text("Goatd")
-                    .font(.system(size: 18, weight: .heavy, design: .rounded))
-                    .foregroundStyle(.primary)
-                Text("capture · record · stay awake")
-                    .font(.system(size: 9.5, weight: .medium))
-                    .foregroundStyle(GoatTheme.mutedText)
-                    .lineLimit(1)
+            GoatLogo(size: 32)
+            Text("Goatd")
+                .font(.system(size: 20, weight: .bold, design: .rounded))
+                .foregroundStyle(GoatTheme.ink)
+        }
+    }
+
+    private func navigationGroup(_ title: String, sections: [AppSection]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(GoatTheme.mutedText)
+                .padding(.leading, 11)
+                .padding(.bottom, 3)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(sections) { section in
+                sidebarRow(section)
             }
         }
     }
 
     private func sidebarRow(_ section: AppSection) -> some View {
         let selected = app.section == section
+        let foreground = selected ? GoatTheme.paper : GoatTheme.ink
         return Button {
             app.section = section
         } label: {
@@ -81,43 +91,46 @@ struct RootView: View {
                 Image(systemName: section.symbol)
                     .font(.system(size: 13.5, weight: .semibold))
                     .frame(width: 20)
-                    .foregroundStyle(selected ? GoatTheme.ink : GoatTheme.mutedText)
+                    .foregroundStyle(selected ? foreground : GoatTheme.mutedText)
                 Text(section.title)
                     .font(.system(size: 13.5, weight: selected ? .semibold : .medium))
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(foreground)
                 Spacer(minLength: 6)
                 if section == .recorder, app.recorder.phase != .idle {
                     Circle()
-                        .fill(app.recorder.phase == .recording ? GoatTheme.ink : GoatTheme.mutedText)
+                        .fill(foreground)
                         .frame(width: 7, height: 7)
                 }
                 if section == .mouseKeyboard, app.inputSharing.hasIncomingPairingRequest {
                     Circle()
-                        .fill(GoatTheme.ink)
+                        .fill(foreground)
                         .frame(width: 7, height: 7)
                 }
                 if section == .library, app.library.items.count > 0 {
                     Text("\(app.library.items.count)")
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(GoatTheme.mutedText)
+                        .font(.system(size: 12, weight: .semibold, design: .rounded))
+                        .foregroundStyle(selected ? foreground : GoatTheme.mutedText)
                 }
             }
             .padding(.horizontal, 11)
             .padding(.vertical, 9)
             .background(
-                selected ? GoatTheme.sidebarSelection : Color.clear,
+                selected ? GoatTheme.ink : (hoveredSection == section ? GoatTheme.hover : .clear),
                 in: RoundedRectangle(cornerRadius: 9, style: .continuous)
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .onHover { inside in
+            if inside { hoveredSection = section }
+            else if hoveredSection == section { hoveredSection = nil }
+        }
     }
 
     private var sidebarFooter: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let release = app.updater.available { updateButton(release) }
-
-            Divider().overlay(GoatTheme.hairline)
 
             Button {
                 app.toggleKeepAwake()
@@ -129,14 +142,14 @@ struct RootView: View {
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(.primary)
                         Text(app.keepAwakeDetail)
-                            .font(.system(size: 10))
+                            .font(.system(size: 11))
                             .foregroundStyle(GoatTheme.mutedText)
                     }
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 8)
-                .background(GoatTheme.field.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(GoatTheme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
             .buttonStyle(.plain)
             .help(app.keepAwake.isActive ? "Turn keep awake off" : "Turn keep awake on")
@@ -159,7 +172,7 @@ struct RootView: View {
                     Text(app.updater.phase == .idle ? "Update to \(release.version)" : "Updating to \(release.version)")
                         .font(.system(size: 12, weight: .semibold))
                     Text(app.updateDetail)
-                        .font(.system(size: 10))
+                        .font(.system(size: 11))
                         .monospacedDigit()
                         .opacity(0.75)
                         .fixedSize(horizontal: false, vertical: true)
@@ -192,7 +205,7 @@ struct RootView: View {
                         .monospacedDigit()
                         .foregroundStyle(.primary)
                     Text(app.recorder.activeMode?.title ?? "Goatd")
-                        .font(.system(size: 10))
+                        .font(.system(size: 11))
                         .foregroundStyle(GoatTheme.mutedText)
                 }
                 Spacer(minLength: 0)

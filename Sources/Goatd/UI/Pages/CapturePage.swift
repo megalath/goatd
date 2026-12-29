@@ -12,8 +12,8 @@ struct CapturePage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                HStack(alignment: .top) {
-                    PageTitle(title: "Screenshots", subtitle: "Capture part of the screen, then mark it up.")
+                HStack {
+                    PageTitle(title: "Screenshots", subtitle: "Use a shortcut or the menu bar to take a screenshot.")
                     Spacer(minLength: 12)
                     Menu("Edit an image") {
                         Button("Choose a file…") { app.chooseImageToEdit() }
@@ -26,9 +26,14 @@ struct CapturePage: View {
                 if !app.permissions.screenRecording { permissionBanner }
                 if !blockedElsewhere.isEmpty { blockedBanner }
                 if let running = shottr.running { shottrBanner(running) }
-                shortcuts
+                GoatCard {
+                    HStack(alignment: .top, spacing: 20) {
+                        shortcuts.frame(maxWidth: .infinity, alignment: .leading)
+                        Divider()
+                        captureSettings.frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
                 RecentCaptures(history: app.screenshots.history)
-                afterCapture
             }
             .frame(maxWidth: 920, alignment: .leading)
             .padding(.horizontal, 32)
@@ -106,16 +111,13 @@ struct CapturePage: View {
     /// These rows only change shortcuts. Captures start from the shortcuts
     /// themselves or the menu bar, so a click here never takes a screenshot.
     private var shortcuts: some View {
-        GoatCard(padding: 18) {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionHeader(title: "Shortcuts", subtitle: shortcutStatus)
-                VStack(spacing: 0) {
-                    ForEach(Self.rows, id: \.action) { ShortcutRow(action: $0.action, detail: $0.detail) }
-                }
-                // The hover background extends past the text, which stays
-                // aligned with the header.
-                .padding(.horizontal, -8)
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHeader(title: "Shortcuts", subtitle: shortcutStatus)
+            VStack(spacing: 0) {
+                ForEach(Self.rows, id: \.action) { ShortcutRow(action: $0.action, detail: $0.detail) }
             }
+            // Extend hover feedback past the text without indenting the labels.
+            .padding(.horizontal, -8)
         }
     }
 
@@ -125,26 +127,35 @@ struct CapturePage: View {
 
     // MARK: Behavior
 
-    private var afterCapture: some View {
-        GoatCard(padding: 18) {
-            VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Behavior")
-                toggle("Copy right away", "Puts the capture on the clipboard before any marks.", \.copyScreenshotToClipboard)
-                toggle("Save right away", "Writes a file to the screenshots folder without pressing Save.", \.autoSaveScreenshot)
-                toggle("Include the pointer", "Shows the mouse pointer in captures.", \.screenshotIncludeCursor)
-                toggle("Sound", "Plays a click after a capture.", \.screenshotPlaySound)
-                SettingRow(title: "Save folder", detail: app.abbreviatedPath(app.prefs.screenshotsFolderURL)) {
-                    HStack {
-                        Button("Reveal") { app.reveal(app.prefs.screenshotsFolderURL) }.buttonStyle(SecondaryButtonStyle())
-                        Button("Choose…") { app.chooseFolder(for: .screenshots) }.buttonStyle(SecondaryButtonStyle())
-                    }
+    private var captureSettings: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Capture options")
+            toggle("Copy to clipboard before editing", \.copyScreenshotToClipboard)
+            toggle("Save automatically", \.autoSaveScreenshot)
+            toggle("Include mouse pointer", \.screenshotIncludeCursor)
+            toggle("Play shutter sound", \.screenshotPlaySound)
+            Divider()
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Save folder").font(.system(size: 13, weight: .medium))
+                    Spacer(minLength: 4)
+                    Button("Reveal") { app.reveal(app.prefs.screenshotsFolderURL) }
+                    Button("Choose…") { app.chooseFolder(for: .screenshots) }
                 }
+                .buttonStyle(SecondaryButtonStyle())
+                let path = app.abbreviatedPath(app.prefs.screenshotsFolderURL)
+                Text(path)
+                    .font(.system(size: 12))
+                    .foregroundStyle(GoatTheme.mutedText)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(path)
             }
         }
     }
 
-    private func toggle(_ title: String, _ detail: String, _ keyPath: WritableKeyPath<AppPreferences, Bool>) -> some View {
-        SettingRow(title: title, detail: detail) {
+    private func toggle(_ title: String, _ keyPath: WritableKeyPath<AppPreferences, Bool>) -> some View {
+        SettingRow(title: title) {
             Toggle(title, isOn: app.binding(keyPath)).labelsHidden().toggleStyle(.goat).controlSize(.small)
         }
     }
@@ -174,17 +185,25 @@ private struct ShortcutRow: View {
                 // Narrower than the icon's own frame, so the glyph starts where
                 // the header text does.
                 GoatIcon(symbol: action.symbol, size: 28).frame(width: 18)
-                Text(action.title).font(.system(size: 13, weight: .medium))
-                Spacer(minLength: 12)
-                if taken, !listening {
-                    Label("Used by another app", systemImage: "exclamationmark.triangle")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(GoatTheme.ink)
-                        .padding(.trailing, 4)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(action.title).font(.system(size: 13, weight: .medium))
+                    if taken, !listening {
+                        Label("Used by another app", systemImage: "exclamationmark.triangle")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(GoatTheme.ink)
+                    }
                 }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
                 Text(listening ? "Press keys…" : keys)
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(listening || (combo != nil && !taken) ? GoatTheme.ink : GoatTheme.mutedText)
+                    .foregroundStyle(listening ? GoatTheme.paper : (combo != nil && !taken ? GoatTheme.ink : GoatTheme.mutedText))
+                    .padding(.horizontal, 8)
+                    .frame(minWidth: 52, minHeight: 24)
+                    .background(listening ? GoatTheme.ink : (isHovered ? GoatTheme.card : GoatTheme.field),
+                                in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .layoutPriority(1)
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
@@ -257,7 +276,7 @@ private struct RecentCaptures: View {
     private func header(_ selected: [UUID]) -> some View {
         if selected.isEmpty {
             HStack {
-                SectionHeader(title: "Recent", subtitle: "Every capture is kept with its edits. Click one to keep editing.")
+                SectionHeader(title: "Recent screenshots", subtitle: "Click to reopen with your edits.")
                 Spacer(minLength: 12)
                 if history.entries.count > Self.preview {
                     Button(showsAll ? "Show fewer" : "Show all \(history.entries.count)") { showsAll.toggle() }
@@ -309,7 +328,7 @@ private struct RecentCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(isSelected ? GoatTheme.ink : .clear, lineWidth: 2)
+                        .strokeBorder(isSelected || isHovered ? GoatTheme.ink : GoatTheme.hairline, lineWidth: isSelected ? 2 : 1)
                 )
                 Text(date)
                     .font(.system(size: 11))
