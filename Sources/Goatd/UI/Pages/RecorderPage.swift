@@ -38,18 +38,11 @@ struct RecorderPage: View {
         HStack(alignment: .top, spacing: 16) {
             PageTitle(
                 title: "Recorder",
-                subtitle: "Record your camera, your screen, or both with a live camera bubble and mixed audio."
+                subtitle: "Choose what to record and check your audio."
             )
             Spacer(minLength: 12)
-            VStack(alignment: .trailing, spacing: 6) {
-                StatusPill(text: statusText, isActive: recorder.phase != .idle)
-                if recorder.isBusy {
-                    Text(recorder.phaseLabel)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(GoatTheme.mutedText)
-                }
-            }
-            .padding(.top, 6)
+            StatusPill(text: statusText, isActive: recorder.phase != .idle)
+                .padding(.top, 6)
         }
     }
 
@@ -69,7 +62,7 @@ struct RecorderPage: View {
             ForEach(RecordingMode.allCases) { mode in
                 OptionTile(
                     title: mode.title,
-                    subtitle: mode.subtitle,
+                    subtitle: modeHint(mode),
                     symbol: mode.symbolName,
                     isSelected: prefs.recordingMode == mode
                 ) {
@@ -81,6 +74,14 @@ struct RecorderPage: View {
         .disabled(recorder.isBusy)
         .opacity(recorder.isBusy ? 0.68 : 1)
         .animation(.easeOut(duration: 0.16), value: prefs.recordingMode)
+    }
+
+    private func modeHint(_ mode: RecordingMode) -> String {
+        switch mode {
+        case .camera: "Video from your camera"
+        case .screen: "Full display or selected area"
+        case .screenAndCamera: "Screen with a camera bubble"
+        }
     }
 
     // MARK: - Permissions
@@ -126,7 +127,7 @@ struct RecorderPage: View {
             RecorderPermissionBanner(
                 symbol: "rectangle.dashed.badge.record",
                 title: "Screen Recording access is off",
-                detail: "Enable Goatd in System Settings → Privacy & Security → Screen Recording, then relaunch Goatd. macOS applies new screen-recording grants at launch.",
+                detail: "Enable Goatd under Privacy & Security → Screen Recording, then relaunch Goatd.",
                 primaryTitle: "Open Settings",
                 primaryAction: { app.openPrivacySettings(.screenRecording) },
                 secondaryTitle: app.permissions.screenRecording ? nil : "Request Access",
@@ -137,7 +138,7 @@ struct RecorderPage: View {
                 symbol: "video.slash.fill",
                 title: "Camera access is off",
                 detail: app.permissions.camera == .notDetermined
-                    ? "Allow Goatd to use your camera to preview and record yourself. You can change this later in System Settings."
+                    ? "Allow Goatd to preview and record your camera."
                     : "Enable Goatd in System Settings → Privacy & Security → Camera. If you just granted it, relaunch Goatd.",
                 primaryTitle: app.permissions.camera == .notDetermined ? "Allow Camera" : "Open Settings",
                 primaryAction: {
@@ -155,8 +156,8 @@ struct RecorderPage: View {
                 symbol: "mic.slash.fill",
                 title: "Microphone access is off",
                 detail: app.permissions.microphone == .notDetermined
-                    ? "Allow Goatd to record your voice. Turn Microphone off in Audio settings to record without it."
-                    : "Enable Goatd in System Settings → Privacy & Security → Microphone, or turn Microphone off in Audio settings to record silently.",
+                    ? "Allow access or turn off Microphone under Audio."
+                    : "Allow Goatd under Privacy & Security → Microphone or turn off Microphone under Audio.",
                 primaryTitle: app.permissions.microphone == .notDetermined ? "Allow Microphone" : "Open Settings",
                 primaryAction: {
                     if app.permissions.microphone == .notDetermined {
@@ -176,11 +177,14 @@ struct RecorderPage: View {
     private var controlCard: some View {
         GoatCard(padding: 20) {
             VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .center, spacing: 22) {
-                    previewCanvas
+                HStack(spacing: 20) {
+                    Color.black
+                        .aspectRatio(16.0 / 9.0, contentMode: .fit)
+                        .overlay { previewCanvas }
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .frame(minWidth: 340)
                     controlsColumn
-                        .frame(maxWidth: 380, alignment: .leading)
-                    Spacer(minLength: 0)
+                        .frame(minWidth: 264, maxWidth: 388, alignment: .leading)
                 }
                 if prefs.recordingMode.recordsScreen {
                     Divider().overlay(GoatTheme.hairline)
@@ -201,28 +205,16 @@ struct RecorderPage: View {
                 bubbleCompositionPreview
             }
         }
-        .frame(width: 440, height: 248)
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(GoatTheme.hairline, lineWidth: 1)
-        )
         .overlay(alignment: .topLeading) {
-            Text(previewBadgeText)
-                .font(.system(size: 10.5, weight: .semibold))
-                .foregroundStyle(.white)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(Color.black.opacity(0.48), in: Capsule())
-                .padding(12)
-        }
-    }
-
-    private var previewBadgeText: String {
-        switch prefs.recordingMode {
-        case .camera: prefs.mirrorCamera ? "Camera · mirrored" : "Camera"
-        case .screen: "Screen"
-        case .screenAndCamera: "Screen + camera bubble"
+            if prefs.recordingMode == .camera && prefs.mirrorCamera && app.permissions.cameraGranted && !app.camera.cameraDevices.isEmpty {
+                Label("Mirrored", systemImage: "arrow.left.and.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(.black.opacity(0.72), in: Capsule())
+                    .padding(12)
+            }
         }
     }
 
@@ -237,7 +229,6 @@ struct RecorderPage: View {
                 )
             } else {
                 CameraPreviewView(service: app.camera, mirror: prefs.mirrorCamera)
-                    .frame(width: 440, height: 248)
                     .background(Color.black)
             }
         } else if app.permissions.camera == .notDetermined {
@@ -269,23 +260,24 @@ struct RecorderPage: View {
         VStack(spacing: 9) {
             Image(systemName: symbol)
                 .font(.system(size: 30, weight: .medium))
-                .foregroundStyle(GoatTheme.ink)
+                .foregroundStyle(.white)
             Text(title)
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(.white)
             Text(detail)
                 .font(.system(size: 11.5))
-                .foregroundStyle(.white.opacity(0.62))
+                .foregroundStyle(.white.opacity(0.80))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: 290)
             if let buttonTitle, let action {
                 Button(buttonTitle, action: action)
                     .buttonStyle(PrimaryButtonStyle())
+                    .environment(\.colorScheme, .dark)
                     .padding(.top, 2)
             }
         }
-        .frame(width: 440, height: 248)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             LinearGradient(
                 colors: [Color(white: 0.13), Color(white: 0.08)],
@@ -304,7 +296,7 @@ struct RecorderPage: View {
 
     private var screenOnlyPreview: some View {
         ZStack {
-            desktopBackdrop
+            previewBackground
             VStack(spacing: 8) {
                 Image(systemName: "display")
                     .font(.system(size: 32, weight: .medium))
@@ -315,19 +307,16 @@ struct RecorderPage: View {
                         .foregroundStyle(.white)
                     Text("\(Int(display.pixelSize.width)) × \(Int(display.pixelSize.height)) px · full display")
                         .font(.system(size: 11.5))
-                        .foregroundStyle(.white.opacity(0.62))
+                        .foregroundStyle(.white.opacity(0.80))
                 } else {
                     Text("No display available")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
                 }
-                Text("Use “Record area…” to capture part of the screen.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(.white.opacity(0.48))
-                    .padding(.top, 2)
             }
+            .padding(16)
+            .multilineTextAlignment(.center)
         }
-        .frame(width: 440, height: 248)
     }
 
     private var bubbleCompositionPreview: some View {
@@ -354,7 +343,7 @@ struct RecorderPage: View {
                             )
                             Image(systemName: app.permissions.cameraGranted ? "video.slash" : "person.fill")
                                 .font(.system(size: max(16, rect.width * 0.38), weight: .semibold))
-                                .foregroundStyle(.white.opacity(0.62))
+                                .foregroundStyle(.white.opacity(0.80))
                         }
                         .frame(width: rect.width, height: rect.height)
                     }
@@ -367,21 +356,20 @@ struct RecorderPage: View {
             }
             .frame(width: size.width, height: size.height, alignment: .topLeading)
         }
-        .frame(width: 440, height: 248)
     }
 
-    /// Stylised desktop used behind the screen and bubble previews so the
-    /// canvas reads as "your screen" without capturing it.
+    private var previewBackground: some View {
+        LinearGradient(
+            colors: [Color(white: 0.17), Color(white: 0.11)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+        )
+    }
+
+    /// Stand-in window for positioning the camera without recording the screen.
     private var desktopBackdrop: some View {
         ZStack {
-            LinearGradient(
-                colors: [
-                    Color(white: 0.17),
-                    Color(white: 0.11),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+            previewBackground
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 5) {
                     Circle().fill(Color.white.opacity(0.24)).frame(width: 7, height: 7)
@@ -437,7 +425,7 @@ struct RecorderPage: View {
                         Image(systemName: "stop.fill")
                         Text("Stop recording")
                     }
-                    .frame(minWidth: 196)
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PrimaryButtonStyle())
                 Text("Stop from the floating pill, the menu bar, or \(toggleShortcut).")
@@ -450,19 +438,7 @@ struct RecorderPage: View {
                         ? "Finalizing your camera recording as an MP4."
                         : "Finishing the capture and writing your MP4."
                 )
-                ProgressView()
-                    .progressViewStyle(.circular)
-                    .controlSize(.small)
             }
-
-            if recorder.phase == .idle {
-                Text("For \(prefs.recordingMode.title.lowercased()), saved to \(app.abbreviatedPath(prefs.recordingsFolderURL)).")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(GoatTheme.mutedText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Divider().overlay(GoatTheme.hairline)
 
             HStack(spacing: 8) {
                 if prefs.recordingMode.recordsScreen {
@@ -483,10 +459,20 @@ struct RecorderPage: View {
                 .buttonStyle(SecondaryButtonStyle())
             }
 
-            Text(summaryLine)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(GoatTheme.mutedText)
-                .fixedSize(horizontal: false, vertical: true)
+            Divider()
+            VStack(alignment: .leading, spacing: 6) {
+                Text(summaryLine)
+                    .font(.system(size: 12, weight: .medium))
+                    .fixedSize(horizontal: false, vertical: true)
+                if recorder.phase == .idle {
+                    Label(app.abbreviatedPath(prefs.recordingsFolderURL), systemImage: "folder")
+                        .font(.system(size: 12))
+                        .foregroundStyle(GoatTheme.mutedText)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(prefs.recordingsFolderURL.path)
+                }
+            }
         }
     }
 
@@ -511,26 +497,14 @@ struct RecorderPage: View {
                         .font(.system(size: 15, weight: .semibold))
                     Text("Start recording")
                 }
-                .frame(minWidth: 196)
+                .frame(maxWidth: .infinity)
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(app.screenshots.isInteracting)
 
-            HStack(spacing: 7) {
-                Text("Shortcut")
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(GoatTheme.mutedText)
-                Text(prefs.hotkey(for: .toggleRecording)?.displayString ?? "Unassigned")
-                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(GoatTheme.field, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(GoatTheme.hairline, lineWidth: 1)
-                    )
-                Text("works anywhere")
-                    .font(.system(size: 11))
+            if let shortcut = prefs.hotkey(for: .toggleRecording) {
+                Text("Global shortcut  \(shortcut.displayString)")
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(GoatTheme.mutedText)
             }
         }
@@ -642,7 +616,9 @@ struct RecorderPage: View {
             alignment: .leading,
             spacing: 14
         ) {
-            screenCaptureCard
+            if prefs.recordingMode.recordsScreen {
+                screenCaptureCard
+            }
             audioCard
             if prefs.recordingMode.recordsCamera {
                 cameraCard
@@ -654,10 +630,7 @@ struct RecorderPage: View {
     private var screenCaptureCard: some View {
         GoatCard(padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(
-                    title: "Screen capture",
-                    subtitle: "Quality, frame rate and pointer for screen recordings."
-                )
+                SectionHeader(title: "Screen capture")
                 SettingRow(title: "Quality") {
                     Picker("", selection: app.binding(\.recordingQuality)) {
                         ForEach(RecordingQuality.allCases) { quality in
@@ -676,40 +649,29 @@ struct RecorderPage: View {
                     .labelsHidden()
                     .frame(width: 116)
                 }
-                SettingRow(title: "Show pointer", detail: "Draw the mouse pointer in the video.") {
+                SettingRow(title: "Show pointer") {
                     Toggle("", isOn: app.binding(\.showCursor))
                         .labelsHidden()
                         .toggleStyle(.goat)
                         .controlSize(.small)
                 }
-                SettingRow(title: "Exclude Goatd windows", detail: "Keep Goatd's own windows out of the video.") {
+                SettingRow(title: "Exclude Goatd windows") {
                     Toggle("", isOn: app.binding(\.excludeGoatdWindows))
                         .labelsHidden()
                         .toggleStyle(.goat)
                         .controlSize(.small)
                 }
-                if !prefs.recordingMode.recordsScreen {
-                    Text("Switch to Screen only or Screen + camera to record a display. Quality and pointer apply to screen recordings.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(GoatTheme.mutedText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
             }
         }
-        .disabled(recorder.isBusy || !prefs.recordingMode.recordsScreen)
-        .opacity(recorder.isBusy || !prefs.recordingMode.recordsScreen ? 0.58 : 1)
+        .disabled(recorder.isBusy)
+        .opacity(recorder.isBusy ? 0.75 : 1)
     }
 
     private var audioCard: some View {
         GoatCard(padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(
-                    title: "Audio",
-                    subtitle: prefs.recordingMode == .camera
-                        ? "Camera recordings capture your microphone."
-                        : "Mix your microphone with system sound in one file."
-                )
-                SettingRow(title: "Microphone", detail: "Your voice, mixed into the recording.") {
+                SectionHeader(title: "Audio")
+                SettingRow(title: "Microphone") {
                     Toggle("", isOn: Binding(
                         get: { app.prefs.captureMicrophone },
                         set: { app.setCaptureMicrophone($0) }
@@ -718,7 +680,7 @@ struct RecorderPage: View {
                     .toggleStyle(.goat)
                     .controlSize(.small)
                 }
-                SettingRow(title: "Microphone device") {
+                SettingRow(title: "Input device") {
                     Picker("", selection: app.binding(\.microphoneDeviceID)) {
                         Text("System default").tag(String?.none)
                         ForEach(app.camera.microphoneDevices) { device in
@@ -736,12 +698,12 @@ struct RecorderPage: View {
                             .toggleStyle(.goat)
                             .controlSize(.small)
                     }
-                    Text("System audio uses Screen Recording access. On macOS 27, microphone and system audio are mixed into a single track.")
+                    Text("System audio requires Screen Recording access. On macOS 27, both sources share one track.")
                         .font(.system(size: 11))
                         .foregroundStyle(GoatTheme.mutedText)
                         .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text("Camera-only recordings don't capture system audio. Choose Screen or Screen + camera to include it.")
+                    Text("Select a screen mode to include system audio.")
                         .font(.system(size: 11))
                         .foregroundStyle(GoatTheme.mutedText)
                         .fixedSize(horizontal: false, vertical: true)
@@ -749,18 +711,13 @@ struct RecorderPage: View {
             }
         }
         .disabled(recorder.isBusy)
-        .opacity(recorder.isBusy ? 0.58 : 1)
+        .opacity(recorder.isBusy ? 0.75 : 1)
     }
 
     private var cameraCard: some View {
         GoatCard(padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(
-                    title: "Camera",
-                    subtitle: prefs.recordingMode == .screenAndCamera
-                        ? "The live bubble floats exactly where it lands in the video."
-                        : "Pick your camera and mirroring."
-                )
+                SectionHeader(title: "Camera")
                 SettingRow(title: "Camera device") {
                     Picker("", selection: app.binding(\.cameraDeviceID)) {
                         Text("System default").tag(String?.none)
@@ -777,7 +734,7 @@ struct RecorderPage: View {
                         .toggleStyle(.goat)
                         .controlSize(.small)
                 }
-                VStack(alignment: .leading, spacing: 14) {
+                if prefs.recordingMode == .screenAndCamera {
                     SettingRow(
                         title: "Bubble size",
                         detail: "\(Int((prefs.cameraBubbleSize * 100).rounded()))% of the recording height"
@@ -795,27 +752,17 @@ struct RecorderPage: View {
                         .frame(width: 148)
                     }
                 }
-                .disabled(prefs.recordingMode == .camera)
-                .opacity(prefs.recordingMode == .camera ? 0.5 : 1)
-                if prefs.recordingMode == .camera {
-                    Text("Bubble size and position apply to Screen + camera recordings.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(GoatTheme.mutedText)
-                }
             }
         }
         .disabled(recorder.isBusy)
-        .opacity(recorder.isBusy ? 0.58 : 1)
+        .opacity(recorder.isBusy ? 0.75 : 1)
     }
 
     private var countdownFolderCard: some View {
         GoatCard(padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(
-                    title: "Countdown & saving",
-                    subtitle: "Where finished recordings land."
-                )
-                SettingRow(title: "Countdown", detail: "Time before capture begins.") {
+                SectionHeader(title: "Countdown & saving")
+                SettingRow(title: "Countdown") {
                     Picker("", selection: app.binding(\.countdownSeconds)) {
                         Text("Off").tag(0)
                         Text("3 seconds").tag(3)
@@ -850,7 +797,7 @@ struct RecorderPage: View {
             }
         }
         .disabled(recorder.isBusy)
-        .opacity(recorder.isBusy ? 0.58 : 1)
+        .opacity(recorder.isBusy ? 0.75 : 1)
     }
 }
 

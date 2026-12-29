@@ -14,7 +14,7 @@ struct SettingsPage: View {
             VStack(alignment: .leading, spacing: 20) {
                 PageTitle(
                     title: "Settings",
-                    subtitle: "Keep awake, privacy access, appearance and folders."
+                    subtitle: "Manage power, permissions and where captures are saved."
                 )
                 keepAwakeCard
                 permissionsCard
@@ -38,7 +38,7 @@ struct SettingsPage: View {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(
                     title: "Privacy & permissions",
-                    subtitle: "macOS requires explicit access. After granting Screen Recording, quit and relaunch Goatd."
+                    subtitle: "Relaunch Goatd after granting Screen Recording access."
                 )
 
                 permissionRow(
@@ -112,7 +112,7 @@ struct SettingsPage: View {
                     Text(app.permissions.accessibility
                          ? "Accessibility is granted."
                          : "If a hotkey does nothing, check that no other app owns the same combination.")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(GoatTheme.mutedText)
                     Spacer()
                     Button("Refresh status") { app.refreshPermissions() }
@@ -145,7 +145,7 @@ struct SettingsPage: View {
                     )
                 }
                 Text(detail)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: 12))
                     .foregroundStyle(GoatTheme.mutedText)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -165,7 +165,7 @@ struct SettingsPage: View {
         GoatCard(padding: 18) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .center, spacing: 16) {
-                    KeepAwakeMark(isOn: app.keepAwake.isActive, since: app.keepAwake.switchedAt, size: 64)
+                    KeepAwakeMark(isOn: app.keepAwake.isActive, since: app.keepAwake.switchedAt, size: 44)
                     SectionHeader(
                         title: app.keepAwake.isActive ? "Keeping this Mac awake" : "Keep awake is off",
                         subtitle: app.keepAwake.isActive ? "The screen stays on too, until you turn it off." : "Keeps this Mac and its screen on until you turn it off."
@@ -176,7 +176,7 @@ struct SettingsPage: View {
                 }
                 if let error = app.keepAwake.lastError {
                     Text(error)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(GoatTheme.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -223,7 +223,7 @@ struct SettingsPage: View {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(
                     title: "General",
-                    subtitle: "How Goatd looks and when it starts. Capture behavior is on the Screenshots page."
+                    subtitle: "Change capture behavior in Screenshots."
                 )
                 SettingRow(title: "Appearance", detail: "System follows your Mac's light or dark mode.") {
                     Picker("", selection: app.binding(\.appearance)) {
@@ -260,7 +260,7 @@ struct SettingsPage: View {
             VStack(alignment: .leading, spacing: 14) {
                 SectionHeader(
                     title: "Saving",
-                    subtitle: "Where finished files live. Existing files stay where they are when you change a folder."
+                    subtitle: "Changing a folder won’t move existing files."
                 )
                 folderRow(
                     title: "Recordings",
@@ -286,7 +286,7 @@ struct SettingsPage: View {
                 Text(title)
                     .font(.system(size: 13, weight: .semibold))
                 Text(detail)
-                    .font(.system(size: 11.5, design: .monospaced))
+                    .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(GoatTheme.mutedText)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -308,8 +308,8 @@ struct SettingsPage: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Goatd")
                         .font(.system(size: 17, weight: .bold, design: .rounded))
-                    Text("Version \(app.appVersion) · Loom-style recording, Shottr-style screenshots and keep-awake for macOS.")
-                        .font(.system(size: 11.5))
+                    Text("Version \(app.appVersion)")
+                        .font(.system(size: 12))
                         .foregroundStyle(GoatTheme.mutedText)
                         .fixedSize(horizontal: false, vertical: true)
                 }

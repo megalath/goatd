@@ -10,25 +10,25 @@ import SwiftUI
 /// not add an accent color here. `off` is the one deliberate exception.
 enum GoatTheme {
     /// Icons, selection and the primary button.
-    static let ink = Color(light: 0x1C1C1E, dark: 0xF1F0EC)
+    static let ink = Color(light: 0x202126, dark: 0xF5F5F7)
     /// Text and icons on top of `ink`.
     static let paper = Color(light: 0xFFFFFF, dark: 0x161618)
     /// Sliders. Their knob is white in both appearances.
     static let control = Color(light: 0x2C2C2F, dark: 0x85858C)
-    /// The track of a switch that is off. One that is on is white.
-    static let switchOff = Color(light: 0xC4C1BA, dark: 0x3E3E46)
+    /// The track of a switch that is off.
+    static let switchOff = Color(light: 0x787A81, dark: 0x7C7E88)
 
     /// Only the X that says keep awake is off.
     static let off = Color(light: 0xD0342C, dark: 0xFF5A4F)
 
-    static let background = Color(light: 0xF6F5F2, dark: 0x111112)
-    static let sidebar = Color(light: 0xEEECE7, dark: 0x17171A)
-    static let card = Color(light: 0xFFFFFF, dark: 0x1D1D21)
-    static let cardRaised = Color(light: 0xFFFFFF, dark: 0x25252B)
-    static let field = Color(light: 0xF3F2EF, dark: 0x28282E)
-    static let hairline = Color(light: 0xE2DFD8, dark: 0x323239)
-    static let mutedText = Color(light: 0x6B6862, dark: 0x9B9BA3)
-    static let sidebarSelection = Color(light: 0xE2DFD8, dark: 0x29292F)
+    static let background = Color(light: 0xF6F7F9, dark: 0x141518)
+    static let sidebar = Color(light: 0xECEEF2, dark: 0x1A1B20)
+    static let card = Color(light: 0xFFFFFF, dark: 0x202126)
+    static let cardRaised = Color(light: 0xFFFFFF, dark: 0x292B31)
+    static let field = Color(light: 0xEFF0F4, dark: 0x2E3037)
+    static let hairline = Color(light: 0xDADCE2, dark: 0x3B3D46)
+    static let mutedText = Color(light: 0x535762, dark: 0xB9BDC8)
+    static let hover = ink.opacity(0.06)
 
     static let sidebarWidth: CGFloat = 224
 }
@@ -80,9 +80,9 @@ struct GoatCard<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(GoatTheme.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .background(GoatTheme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(GoatTheme.hairline, lineWidth: 1)
             )
     }
@@ -95,10 +95,10 @@ struct PageTitle: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 30, weight: .bold, design: .rounded))
+                .font(.system(size: 27, weight: .bold))
                 .foregroundStyle(.primary)
             Text(subtitle)
-                .font(.system(size: 14))
+                .font(.system(size: 13))
                 .foregroundStyle(GoatTheme.mutedText)
         }
     }
@@ -111,7 +111,7 @@ struct SectionHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 16, weight: .semibold))
             if let subtitle {
                 Text(subtitle)
                     .font(.system(size: 12))
@@ -134,7 +134,7 @@ struct StatusPill: View {
         .foregroundStyle(isActive ? GoatTheme.ink : GoatTheme.mutedText)
         .padding(.horizontal, 9)
         .padding(.vertical, 4)
-        .overlay(Capsule().strokeBorder(GoatTheme.hairline, lineWidth: 1))
+        .background(GoatTheme.field, in: Capsule())
     }
 }
 
@@ -160,7 +160,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(GoatTheme.paper)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(GoatTheme.ink.opacity(configuration.isPressed ? 0.78 : 1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(GoatTheme.ink.opacity(configuration.isPressed ? 0.78 : 1), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
@@ -176,20 +176,14 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(.primary)
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(GoatTheme.field.opacity(configuration.isPressed ? 0.65 : 1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(GoatTheme.hairline, lineWidth: 1)
-            )
+            .background(configuration.isPressed ? GoatTheme.hairline : GoatTheme.field,
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
-/// Every switch in the app. The track is white when on. The system
-/// switch always has a white knob, so tinting it white would hide the knob and the
-/// state with it. This one turns the knob dark, and outlines the track in the light
-/// appearance, where white would vanish into the card.
+/// Use the same inverse pair as primary actions so the knob stays visible in both appearances.
 struct GoatSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View { GoatSwitch(configuration: configuration) }
 }
@@ -211,11 +205,10 @@ private struct GoatSwitch: View {
         // `labelsHidden` does not reach a custom style.
         Button { configuration.isOn.toggle() } label: {
             Capsule()
-                .fill(isOn ? Color(light: 0x1C1C1E, dark: 0xFFFFFF) : GoatTheme.switchOff)
-                .overlay(Capsule().fill(isOn ? Color.white : GoatTheme.switchOff).padding(1.5))
+                .fill(isOn ? GoatTheme.ink : GoatTheme.switchOff)
                 .overlay(alignment: isOn ? .trailing : .leading) {
                     Circle()
-                        .fill(isOn ? Color(light: 0x1C1C1E, dark: 0x1C1C1E) : Color(light: 0xFFFFFF, dark: 0xA9A9B1))
+                        .fill(isOn ? GoatTheme.paper : .white)
                         .padding(3)
                 }
                 .frame(width: height * 1.8, height: height)
@@ -242,34 +235,36 @@ struct OptionTile: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    GoatIcon(symbol: symbol, size: 34, isMuted: !isSelected)
-                    Spacer()
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 15, weight: .medium))
+                    Text(title).font(.system(size: 13, weight: .semibold))
+                    Spacer(minLength: 0)
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(GoatTheme.ink)
                         .opacity(isSelected ? 1 : 0)
+                        .accessibilityHidden(true)
                 }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.primary)
-                    Text(subtitle)
-                        .font(.system(size: 11))
-                        .foregroundStyle(GoatTheme.mutedText)
-                        .multilineTextAlignment(.leading)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(GoatTheme.ink)
+                Text(subtitle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(GoatTheme.mutedText)
+                    .lineLimit(2, reservesSpace: true)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(GoatTheme.field, in: RoundedRectangle(cornerRadius: 10))
+            .overlay {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 10).strokeBorder(GoatTheme.ink, lineWidth: 1.5)
                 }
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(GoatTheme.field.opacity(isSelected ? 1 : 0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(isSelected ? GoatTheme.ink : GoatTheme.hairline, lineWidth: 1)
-            )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -285,7 +280,7 @@ struct SettingRow<Trailing: View>: View {
                 Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(.primary)
                 if let detail {
                     Text(detail)
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(GoatTheme.mutedText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
