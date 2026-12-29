@@ -428,7 +428,7 @@ struct RecorderPage: View {
                     .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                Text("Stop from the floating pill, the menu bar, or \(toggleShortcut).")
+                Text("Stop with the floating pill or \(toggleShortcut).")
                     .font(.system(size: 11))
                     .foregroundStyle(GoatTheme.mutedText)
             case .stopping, .exporting:

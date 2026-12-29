@@ -357,85 +357,27 @@ struct MenuBarLabel: View {
     }
 }
 
-/// Menu bar extra content: quick access to every capture action while the main
-/// window is closed or behind other apps.
+/// Keep power controls in the menu even when the main window is closed.
+/// The lid preference survives turning Keep Awake off for the next session.
 struct MenuBarMenu: View {
     @EnvironmentObject private var app: AppState
 
     var body: some View {
         Group {
-            if let release = app.updater.available {
-                Button(app.updater.phase == .idle ? "Update to Goatd \(release.version)" : app.updateDetail) { app.updater.install() }
-                    .disabled(app.updater.phase != .idle)
-                Divider()
-            }
-
-            switch app.recorder.phase {
-            case .idle:
-                Button("Start recording  (\(shortcut(.toggleRecording)))") { app.toggleRecording() }
-            case .recording:
-                Button("Stop recording  (\(shortcut(.toggleRecording)))") { app.recorder.stopRecording() }
-                Text("Recording \(DurationFormat.clock(app.recorder.elapsed))")
-            case .countdown, .preparing:
-                Button("Cancel recording") { app.recorder.cancel() }
-                Text(app.recorder.phaseLabel)
-            case .stopping, .exporting:
-                Text(app.recorder.phaseLabel)
-                    .disabled(true)
-            }
+            Toggle("Keep Mac Awake", isOn: Binding(
+                get: { app.keepAwake.isActive },
+                set: { enabled in
+                    if enabled != app.keepAwake.isActive { app.toggleKeepAwake() }
+                }
+            ))
+            Toggle("Even with the Lid Closed", isOn: app.binding(\.keepAwakeWithLidClosed))
 
             Divider()
 
-            flow("Capture area", .shootArea, .area)
-            flow("Capture window", .shootWindow, .window)
-            flow("Capture full screen", .shootFullScreen, .fullScreen)
-            flow("Capture scrolling page", .shootScrolling, .scrolling)
-            flow("Copy text from screen", .shootText, .text)
-            flow("Repeat last area", .repeatArea, .repeatArea)
-            Button(label("Reopen last capture", .reopenLast)) { app.screenshots.reopenLast() }
-            Button(label("Edit clipboard image", .openClipboard)) { app.screenshots.editClipboard() }
-
-            Divider()
-
-            Button(app.keepAwake.isActive ? "Turn keep awake off" : "Turn keep awake on") {
-                app.toggleKeepAwake()
-            }
-            Toggle("Stay awake with the lid closed", isOn: app.binding(\.keepAwakeWithLidClosed))
-
-            Divider()
-
-            if let peer = app.inputSharing.incomingPairingPeerName {
-                Button("Approve pairing with \(peer)…") { app.showMainWindow(.mouseKeyboard) }
-                Divider()
-            }
-
-            if app.inputSharing.isConnected {
-                Button(label("Move mouse and keyboard to \(app.inputSharing.peerName)", .switchMac)) { app.switchMac() }
-                    .disabled(!app.inputSharing.canSwitch)
-                Divider()
-            }
-
-            Button("Open Goatd") { app.showMainWindow() }
             Button("Settings…") { app.showMainWindow(.settings) }
-            Button("Quit Goatd") {
-                NSApp.terminate(nil)
-            }
-            .keyboardShortcut("q")
+            Button("Quit Goatd") { NSApp.terminate(nil) }
+                .keyboardShortcut("q")
         }
         .disabled(app.capturingHotKey != nil)
-    }
-
-    /// Shortcuts are global and changeable, so they are part of the title. A
-    /// SwiftUI key equivalent would register a second, menu-only shortcut.
-    private func label(_ title: String, _ action: HotKeyAction) -> String {
-        app.prefs.hotkey(for: action).map { "\(title)  (\($0.displayString))" } ?? title
-    }
-
-    private func flow(_ title: String, _ action: HotKeyAction, _ flow: ScreenshotFlow) -> some View {
-        Button(label(title, action)) { app.capture(flow) }
-    }
-
-    private func shortcut(_ action: HotKeyAction) -> String {
-        app.prefs.hotkey(for: action)?.displayString ?? "unassigned"
     }
 }

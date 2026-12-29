@@ -4,7 +4,7 @@ import ScreenCaptureKit
 
 /// Runs every screenshot flow and owns the open editors.
 ///
-/// Shortcuts and the menu bar both call `capture`. Screen
+/// Shortcuts call `capture`. Screen
 /// recording uses `selectRegion` for its area picker. One flow runs at a time:
 /// each gets a token, and work that finishes after its token was replaced is
 /// dropped. That makes pressing a second shortcut mid-selection safe, and every
