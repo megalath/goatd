@@ -7,7 +7,7 @@ screen and the mouse and keyboard act on the other Mac. What you copied goes alo
 
 1. Open Goatd on both Macs, on the same network. Go to **Mouse & keyboard** and turn sharing on.
 2. Allow Accessibility and Local Network when macOS asks, on both.
-3. Copy the code on one Mac and enter it on the other.
+3. Click **Discover** on one Mac, pick the other Mac from the list, verify the 6-digit number matches on both screens, and click **Approve** on both Macs. They connect automatically.
 4. On one Mac, choose where the other one is. The other follows.
 
 ⌃⌥⌘M also switches, and brings the mouse back at any time.
@@ -16,10 +16,15 @@ screen and the mouse and keyboard act on the other Mac. What you copied goes alo
 
 - `InputSession` (core) holds every rule: when to cross, which keys belong to which Mac, what to do
   when the connection ends. It has no side effects, so `GoatdCoreChecks` covers it.
+- `PairingSession` (core) runs the mutual-approval pairing handshake: ephemeral X25519 key
+  agreement with commit-before-reveal, a 6-digit verification number bound to the full transcript,
+  and mutual confirmation tags before deriving the shared pairing secret.
+- `PeerDiscovery` advertises and browses `_goatd-pair._tcp` with Bonjour so nearby Macs appear
+  when you click **Discover**.
 - `InputCapture` takes events from this Mac, `InputPlayer` performs them on the other.
-- `PeerLink` finds the other Mac with Bonjour. The code is the key of the TLS connection, so a Mac
-  without it cannot connect.
-- The code is in the login keychain and never in the preferences file.
+- `PeerLink` finds the paired Mac with Bonjour (`_goatd-input._tcp`). The derived pairing secret is
+  the key of the TLS connection, so a Mac without it cannot connect.
+- The pairing secret is stored in the login keychain and never in the preferences file.
 - `ClipboardCarrier` reads the clipboard when the mouse leaves a Mac, not with every copy, so the
   other Mac only gets what you may paste there. It carries text, formatted text, links, pictures
   and PDF, up to 32 MB. `ClipSender` sends it in small parts so the mouse stays smooth meanwhile.

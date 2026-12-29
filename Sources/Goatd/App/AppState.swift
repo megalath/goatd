@@ -90,6 +90,10 @@ final class AppState: ObservableObject {
         installObservers()
         inputSharing.onArrangement = { [weak self] in self?.prefs.otherMac = $0 }
         inputSharing.onNotice = { [weak self] in self?.showToast($0, symbol: "exclamationmark.triangle.fill", style: .error) }
+        inputSharing.onIncomingPairing = { [weak self] peerName in
+            guard let self, self.section != .mouseKeyboard else { return }
+            self.showToast("\(peerName) wants to share mouse & keyboard. Open Mouse & keyboard to approve.", symbol: "display.2", style: .info)
+        }
         inputSharing.apply(loaded)
         updater.isBusy = { [weak self] in self.map { $0.recorder.isBusy || $0.screenshots.isInteracting } ?? false }
         updater.onInstalled = { [weak self] in self?.restartIntoUpdate() }

@@ -144,6 +144,13 @@ public struct PairingCode: Equatable, Sendable {
         return PairingCode(text: String((0..<length).map { _ in alphabet.randomElement(using: &generator)! }))
     }
 
+    /// Maps 16 bytes of uniform key material onto the 32-character alphabet.
+    /// Because 32 is a power of two, taking the low 5 bits of each byte is unbiased.
+    public static func derived(from entropy: Data) -> PairingCode? {
+        guard entropy.count >= length else { return nil }
+        return PairingCode(text: String(entropy.prefix(length).map { alphabet[Int($0 & 0x1F)] }))
+    }
+
     private init(text: String) { self.text = text }
 
     /// Accepts what a person types: any case, any separators, O for 0, I or L for 1.

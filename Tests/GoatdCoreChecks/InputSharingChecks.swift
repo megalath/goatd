@@ -149,4 +149,131 @@ func runInputSharingChecks(_ c: inout Checker) {
     c.expect(PairingCode("1234") == nil, "a short code is refused")
     c.expect(PairingCode.random() != code && PairingCode.random().key != code.key, "codes differ")
     c.equal(code.key.count, 32, "key length")
+    c.expect(PairingCode.derived(from: Data(count: 15)) == nil, "too little entropy is refused")
+    let derivedA = PairingCode.derived(from: Data(0..<16))
+    let derivedB = PairingCode.derived(from: Data(0..<16))
+    c.expect(derivedA != nil && derivedA == derivedB, "derived pairing code is deterministic")
+
+    // Pairing messages & framing
+    do {
+        let messages: [PairingMessage] = [
+            .commit(.init(id: "mac-a", name: "Mac Studio", hash: Data(repeating: 0xAA, count: 32))),
+            .reveal(.init(publicKey: Data(repeating: 0xBB, count: 32), nonce: Data(repeating: 0xCC, count: 16))),
+            .approve(confirm: Data(repeating: 0xDD, count: 32)),
+            .decline,
+        ]
+        let stream = try messages.map(PairingFramer.encode).reduce(Data(), +)
+        var framer = PairingFramer()
+        var received: [PairingMessage] = []
+        for byte in stream { received += try framer.append(Data([byte])) }
+        c.equal(received, messages, "pairing messages survive any split")
+        var broken = PairingFramer()
+        c.expect((try? broken.append(Data([0, 0, 0x20, 0]))) == nil, "an oversized pairing message is refused")
+    } catch {
+        c.expect(false, "pairing messages threw \(error)")
+    }
+
+    // Mutual-approval pairing session
+    func exchange(_ initiator: inout PairingSession, _ responder: inout PairingSession) {
+        var toResponder = initiator.start().compactMap { if case .send(let m) = $0 { m } else { nil } }
+        var toInitiator: [PairingMessage] = []
+        while !toResponder.isEmpty || !toInitiator.isEmpty {
+            if !toResponder.isEmpty {
+                let msg = toResponder.removeFirst()
+                toInitiator += responder.received(msg).compactMap { if case .send(let m) = $0 { m } else { nil } }
+            }
+            if !toInitiator.isEmpty {
+                let msg = toInitiator.removeFirst()
+                toResponder += initiator.received(msg).compactMap { if case .send(let m) = $0 { m } else { nil } }
+            }
+        }
+    }
+
+    func deliver(_ effects: [PairingSession.Effect], to target: inout PairingSession) -> [PairingSession.Effect] {
+        effects.flatMap { effect -> [PairingSession.Effect] in
+            guard case .send(let message) = effect else { return [] }
+            return target.received(message)
+        }
+    }
+
+    // Initiator approves first, then responder approves
+    var studio = PairingSession(id: "aaa111", name: "Mac Studio")
+    var laptopPair = PairingSession(id: "bbb222", name: "MacBook Pro")
+    exchange(&studio, &laptopPair)
+    if case .awaitingApproval(let a) = studio.phase, case .awaitingApproval(let b) = laptopPair.phase {
+        c.equal(a.verificationCode, b.verificationCode, "both Macs compute the same verification number")
+        c.equal(a.verificationCode.count, 7, "verification number formatted as XXX XXX")
+        c.equal(a.peerName, "MacBook Pro", "initiator sees responder name")
+        c.equal(b.peerName, "Mac Studio", "responder sees initiator name")
+        c.expect(!a.localApproved && !a.peerApproved && !b.localApproved && !b.peerApproved, "neither approved yet")
+    } else {
+        c.expect(false, "both Macs should await approval")
+    }
+    let studioApprove = studio.approve()
+    c.expect({ if case .awaitingApproval(let a) = studio.phase { a.localApproved && !a.peerApproved } else { false } }(), "first approval waits for the other Mac")
+    _ = deliver(studioApprove, to: &laptopPair)
+    c.expect({ if case .awaitingApproval(let b) = laptopPair.phase { !b.localApproved && b.peerApproved } else { false } }(), "second Mac sees peer approved")
+    let laptopApprove = laptopPair.approve()
+    let finishEffects = deliver(laptopApprove, to: &studio)
+    c.equal(finishEffects, [.close], "first Mac closes once peer approval arrives")
+    var firstPairedCode: PairingCode?
+    if case .completed(let codeA, let peerA, _) = studio.phase, case .completed(let codeB, let peerB, _) = laptopPair.phase {
+        c.equal(codeA, codeB, "both Macs derive the exact same pairing code")
+        c.equal(peerA, "bbb222", "initiator completed with responder ID")
+        c.equal(peerB, "aaa111", "responder completed with initiator ID")
+        firstPairedCode = codeA
+    } else {
+        c.expect(false, "both Macs should complete pairing")
+    }
+
+    // Simultaneous approval (messages cross in flight) and fresh ephemeral code
+    var simA = PairingSession(id: "aaa111", name: "Mac Studio")
+    var simB = PairingSession(id: "bbb222", name: "MacBook Pro")
+    exchange(&simA, &simB)
+    let approveA = simA.approve()
+    let approveB = simB.approve()
+    _ = deliver(approveA, to: &simB)
+    _ = deliver(approveB, to: &simA)
+    if case .completed(let codeA, _, _) = simA.phase, case .completed(let codeB, _, _) = simB.phase {
+        c.equal(codeA, codeB, "simultaneous approval derives matching codes")
+        c.expect(codeA != firstPairedCode, "each pairing generates a fresh code")
+    } else {
+        c.expect(false, "simultaneous approval should complete on both Macs")
+    }
+
+    // Decline cancels both sides
+    var decA = PairingSession(id: "aaa111", name: "Mac Studio")
+    var decB = PairingSession(id: "bbb222", name: "MacBook Pro")
+    exchange(&decA, &decB)
+    let declineEffects = decB.decline()
+    c.equal(decB.phase, .failed(.cancelled), "declining side cancels")
+    _ = deliver(declineEffects, to: &decA)
+    c.equal(decA.phase, .failed(.declined), "other side sees declined")
+
+    // Tampered reveal (broken commitment) is rejected
+    var victim = PairingSession(id: "aaa111", name: "Mac Studio")
+    _ = victim.start()
+    _ = victim.received(.commit(.init(id: "bbb222", name: "Fake", hash: Data(repeating: 1, count: 32))))
+    let tamperEffects = victim.received(.reveal(.init(publicKey: Data(repeating: 2, count: 32), nonce: Data(repeating: 3, count: 16))))
+    c.equal(victim.phase, .failed(.invalidMessage), "mismatched commitment is rejected")
+    c.equal(tamperEffects, [.close], "broken commitment closes immediately")
+
+    // Tampered approval confirmation tag is rejected
+    var badA = PairingSession(id: "aaa111", name: "Mac Studio")
+    var badB = PairingSession(id: "bbb222", name: "MacBook Pro")
+    exchange(&badA, &badB)
+    let badTagEffects = badA.received(.approve(confirm: Data(repeating: 0xFF, count: 32)))
+    c.equal(badA.phase, .failed(.invalidMessage), "forged approval tag is rejected")
+    c.equal(badTagEffects, [.close], "forged approval closes immediately")
+
+    // Version mismatch and self-ID are rejected
+    var verCheck = PairingSession(id: "aaa111", name: "Mac Studio")
+    _ = verCheck.start()
+    _ = verCheck.received(.commit(.init(version: 99, id: "bbb222", name: "Future", hash: Data(count: 32))))
+    c.equal(verCheck.phase, .failed(.outdated), "unknown pairing version is rejected as outdated")
+
+    var selfCheck = PairingSession(id: "aaa111", name: "Mac Studio")
+    _ = selfCheck.start()
+    _ = selfCheck.received(.commit(.init(id: "aaa111", name: "Self", hash: Data(count: 32))))
+    c.equal(selfCheck.phase, .failed(.invalidMessage), "pairing with own ID is refused")
 }

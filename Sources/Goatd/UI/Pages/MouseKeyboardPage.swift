@@ -3,12 +3,10 @@ import GoatdCore
 import SwiftUI
 
 /// Shares this Mac's mouse and keyboard with a second Mac that also runs Goatd.
-/// The cards follow the order of setting it up: turn on, pair, place.
+/// The cards follow the order of setting it up: turn on, discover & approve, place.
 struct MouseKeyboardPage: View {
     @EnvironmentObject private var app: AppState
-    @State private var typedCode = ""
-    @State private var codeIsInvalid = false
-    @State private var confirmsNewCode = false
+    @State private var confirmsUnpair = false
 
     private var sharing: InputSharingManager { app.inputSharing }
 
@@ -30,6 +28,11 @@ struct MouseKeyboardPage: View {
         }
         .background(GoatTheme.background)
         .onAppear { app.refreshPermissions() }
+        .onDisappear {
+            if sharing.isDiscovering, sharing.pairingState == .idle {
+                sharing.stopDiscovery()
+            }
+        }
     }
 
     // MARK: - Status
@@ -59,64 +62,175 @@ struct MouseKeyboardPage: View {
         }
     }
 
-    // MARK: - Pairing
+    // MARK: - Discovery & Pairing
 
     private var pairingCard: some View {
         GoatCard(padding: 18) {
             VStack(alignment: .leading, spacing: 14) {
-                SectionHeader(title: "Code", subtitle: "Both Macs need the same code. Copy it on one Mac and enter it on the other, once.")
-                SettingRow(title: "This Mac's code", detail: "Anyone with this code on your network can control this Mac. Keep it private.") {
-                    HStack(spacing: 8) {
-                        Text(sharing.isConnected ? "••••-••••-••••-••••" : sharing.code?.display ?? "")
-                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
-                            .textSelection(.enabled)
-                        Button("Copy") { copyCode() }
-                            .buttonStyle(SecondaryButtonStyle())
-                            .disabled(sharing.code == nil)
-                        Button("New code") { confirmsNewCode = true }
+                switch sharing.pairingState {
+                case .awaitingApproval(_, let peerName, let verificationCode, let isIncoming, let localApproved, let peerApproved):
+                    approvalContent(
+                        peerName: peerName,
+                        verificationCode: verificationCode,
+                        isIncoming: isIncoming,
+                        localApproved: localApproved,
+                        peerApproved: peerApproved
+                    )
+                case .connecting(_, let peerName):
+                    HStack(spacing: 12) {
+                        ProgressView().controlSize(.small)
+                        SectionHeader(title: "Connecting to \(peerName)…", subtitle: "Preparing secure pairing.")
+                        Spacer(minLength: 12)
+                        Button("Cancel") { sharing.declinePairing() }
                             .buttonStyle(SecondaryButtonStyle())
                     }
+                case .idle:
+                    if sharing.isConnected {
+                        connectedContent
+                    } else if let connectingName = sharing.connectingPeerName {
+                        HStack(spacing: 12) {
+                            ProgressView().controlSize(.small)
+                            SectionHeader(
+                                title: "Connecting to \(connectingName)…",
+                                subtitle: "Both Macs approved. Establishing an encrypted connection."
+                            )
+                            Spacer(minLength: 12)
+                        }
+                    } else {
+                        discoveryContent
+                    }
                 }
-                if !sharing.isConnected {
-                    Divider().overlay(GoatTheme.hairline)
-                    SettingRow(
-                        title: "Use the other Mac's code",
-                        detail: codeIsInvalid ? "That is not a code. It has 16 letters and digits." : "Replaces the code of this Mac."
-                    ) {
-                        HStack(spacing: 8) {
-                            TextField("XXXX-XXXX-XXXX-XXXX", text: $typedCode)
-                                .textFieldStyle(.roundedBorder)
-                                .font(.system(size: 13, design: .monospaced))
-                                .frame(width: 200)
-                                .onSubmit(pair)
-                            Button("Connect", action: pair)
-                                .buttonStyle(PrimaryButtonStyle())
-                                .disabled(typedCode.isEmpty)
+            }
+        }
+        .confirmationDialog("Unpair from \(sharing.peerName)?", isPresented: $confirmsUnpair) {
+            Button("Unpair", role: .destructive) { sharing.unpair() }
+        } message: {
+            Text("Both Macs will need to pair again before sharing the mouse and keyboard.")
+        }
+    }
+
+    private func approvalContent(
+        peerName: String,
+        verificationCode: String,
+        isIncoming: Bool,
+        localApproved: Bool,
+        peerApproved: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            SectionHeader(
+                title: isIncoming ? "\(peerName) wants to connect" : "Approve pairing with \(peerName)",
+                subtitle: "Check that this number matches on both Macs, then click Approve on each."
+            )
+            HStack(spacing: 14) {
+                Text(verificationCode)
+                    .font(.system(size: 24, weight: .bold, design: .monospaced))
+                    .tracking(3)
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 12)
+                if localApproved {
+                    StatusPill(text: "Waiting for \(peerName)", isActive: false)
+                } else if peerApproved {
+                    StatusPill(text: "\(peerName) approved", isActive: true)
+                } else {
+                    StatusPill(text: "Approve on both Macs", isActive: false)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+            .background(GoatTheme.field, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(GoatTheme.hairline, lineWidth: 1)
+            )
+            HStack(spacing: 10) {
+                Spacer()
+                Button(isIncoming && !localApproved ? "Decline" : "Cancel") {
+                    sharing.declinePairing()
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                if localApproved {
+                    HStack(spacing: 6) {
+                        ProgressView().controlSize(.small)
+                        Text("Approved")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(GoatTheme.mutedText)
+                    }
+                    .padding(.horizontal, 8)
+                } else {
+                    Button("Approve") { sharing.approvePairing() }
+                        .buttonStyle(PrimaryButtonStyle())
+                }
+            }
+        }
+    }
+
+    private var connectedContent: some View {
+        HStack(spacing: 14) {
+            GoatIcon(symbol: "laptopcomputer", size: 36)
+            SectionHeader(
+                title: sharing.peerName,
+                subtitle: "Paired and connected over your local network."
+            )
+            Spacer(minLength: 12)
+            StatusPill(text: "Connected", isActive: true)
+            Button("Unpair") { confirmsUnpair = true }
+                .buttonStyle(SecondaryButtonStyle())
+        }
+    }
+
+    private var discoveryContent: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                SectionHeader(
+                    title: "Nearby Macs",
+                    subtitle: sharing.isDiscovering
+                        ? "Pick another Mac on your network, then click Approve on both sides to connect."
+                        : "Click Discover to find other Macs running Goatd on your local network."
+                )
+                Spacer(minLength: 12)
+                if sharing.isDiscovering {
+                    ProgressView().controlSize(.small)
+                    Button("Stop") { sharing.stopDiscovery() }
+                        .buttonStyle(SecondaryButtonStyle())
+                } else {
+                    Button("Discover") { sharing.startDiscovery() }
+                        .buttonStyle(PrimaryButtonStyle())
+                }
+            }
+            if sharing.isDiscovering {
+                Divider().overlay(GoatTheme.hairline)
+                if sharing.discoveredPeers.isEmpty {
+                    HStack(spacing: 10) {
+                        GoatIcon(symbol: "wifi", size: 28, isMuted: true)
+                        Text("Looking for other Macs with Mouse & keyboard sharing turned on…")
+                            .font(.system(size: 12.5))
+                            .foregroundStyle(GoatTheme.mutedText)
+                    }
+                    .padding(.vertical, 4)
+                } else {
+                    VStack(spacing: 8) {
+                        ForEach(sharing.discoveredPeers) { peer in
+                            HStack(spacing: 12) {
+                                GoatIcon(symbol: "laptopcomputer", size: 30)
+                                Text(peer.name)
+                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                Spacer(minLength: 12)
+                                Button("Pair") { sharing.requestPairing(with: peer.id) }
+                                    .buttonStyle(PrimaryButtonStyle())
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .background(GoatTheme.field.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .strokeBorder(GoatTheme.hairline, lineWidth: 1)
+                            )
                         }
                     }
                 }
             }
         }
-        .confirmationDialog("Make a new code?", isPresented: $confirmsNewCode) {
-            Button("Make new code") { sharing.makeNewCode() }
-        } message: {
-            Text("The other Mac is disconnected until you enter the new code there.")
-        }
-    }
-
-    private func pair() {
-        codeIsInvalid = !sharing.pair(with: typedCode)
-        if !codeIsInvalid { typedCode = "" }
-    }
-
-    private func copyCode() {
-        guard let code = sharing.code else { return }
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        // Clipboard managers skip what is marked like this.
-        pasteboard.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
-        pasteboard.setString(code.display, forType: .string)
-        app.showToast("Copied the code", symbol: "doc.on.doc", style: .success)
     }
 
     // MARK: - Place
