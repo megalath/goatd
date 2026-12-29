@@ -13,7 +13,7 @@ struct CapturePage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack {
-                    PageTitle(title: "Screenshots", subtitle: "Use a shortcut or the menu bar to take a screenshot.")
+                    PageTitle(title: "Screenshots", subtitle: "Use a shortcut to take a screenshot.")
                     Spacer(minLength: 12)
                     Menu("Edit an image") {
                         Button("Choose a file…") { app.chooseImageToEdit() }
@@ -109,7 +109,7 @@ struct CapturePage: View {
     ]
 
     /// These rows only change shortcuts. Captures start from the shortcuts
-    /// themselves or the menu bar, so a click here never takes a screenshot.
+    /// themselves, so a click here never takes a screenshot.
     private var shortcuts: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionHeader(title: "Shortcuts", subtitle: shortcutStatus)

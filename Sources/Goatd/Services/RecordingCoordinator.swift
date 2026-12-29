@@ -185,7 +185,7 @@ final class RecordingCoordinator: ObservableObject {
         requestStopSignal()
     }
 
-    /// Global hotkey and menu bar entry point.
+    /// Global hotkey entry point.
     func toggleRecording(preferences: AppPreferences) {
         switch phase {
         case .idle:

@@ -61,7 +61,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
 extension NSWindow {
     /// Puts a Goatd window in front of every other app and gives it the keyboard.
     ///
-    /// The main window and the editor both open from the menu bar and shortcuts,
+    /// The menu and shortcuts can bring Goatd forward
     /// while another app is active. Set the Dock icon first: changing it after
     /// this makes macOS hand the front back to the previous app.
     func bringToFront() {

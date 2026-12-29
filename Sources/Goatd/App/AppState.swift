@@ -396,7 +396,7 @@ final class AppState: ObservableObject {
 
     // MARK: - Screenshots
 
-    /// Runs a flow started from a shortcut or the menu bar.
+    /// Runs a flow started from a shortcut.
     func capture(_ flow: ScreenshotFlow) {
         guard !recorder.isBusy else {
             showToast("Finish or cancel the recording before taking a screenshot.", symbol: "record.circle", style: .error)

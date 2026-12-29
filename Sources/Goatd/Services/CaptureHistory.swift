@@ -5,7 +5,7 @@ import ImageIO
 /// Keeps recent captures on disk with their original pixels and their marks.
 ///
 /// The coordinator adds every capture here, the editor writes each change, and
-/// the Screenshots page and menu bar reopen from it. It exists so that closing
+/// the Screenshots page and shortcuts reopen from it. It exists so that closing
 /// the editor never needs a "save changes?" question and a mistake can be fixed
 /// the next day. Nothing expires and there is no limit on how many are kept.
 ///

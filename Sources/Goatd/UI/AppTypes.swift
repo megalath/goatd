@@ -47,7 +47,7 @@ enum CaptureFolderKind {
 }
 
 extension HotKeyAction {
-    /// Icon used wherever the action is listed: Hotkeys, the menu bar and the
+    /// Icon used wherever the action is listed: Hotkeys and the
     /// Screenshots page.
     var symbol: String {
         switch self {

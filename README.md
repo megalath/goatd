@@ -31,7 +31,7 @@ There is no account, no cloud and no tracking. Goatd uses the network for two th
 ### Keep awake
 
 - Keep the Mac and its screen on until you turn it off.
-- Optionally stay awake with the lid closed.
+- Check **Even with the Lid Closed** to keep your Mac running when you close it.
 
 ### One mouse and keyboard for two Macs
 
@@ -110,7 +110,7 @@ Pasting needs the Accessibility permission. The text is saved unencrypted on you
 
 If you built Goatd yourself, see [Update your build](#update-your-build).
 
-When a new version is out, the goat in your menu bar gets a dot. Click **Update to Goatd** in its menu, or the **Update** button in the Goatd window. Goatd downloads the new version, checks that it is genuine, installs it and opens again. Your settings and captures stay.
+When a new version is out, the goat in your menu bar gets a dot. Choose **Settings…** from the menu and click **Update** in the Goatd window. Goatd downloads the new version, checks that it is genuine, installs it and opens again. Your settings and captures stay.
 
 Goatd 0.2.0 does not have this button yet. To move on from it:
 
