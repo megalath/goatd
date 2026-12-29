@@ -27,7 +27,10 @@
     <key>NSMicrophoneUsageDescription</key><string>Goatd adds your voice to recordings when the microphone is on.</string>
     <key>NSLocalNetworkUsageDescription</key><string>Goatd finds your other Mac on the local network to share the mouse and keyboard with it.</string>
     <key>NSBonjourServices</key>
-    <array><string>_goatd-input._tcp</string></array>
+    <array>
+        <string>_goatd-input._tcp</string>
+        <string>_goatd-pair._tcp</string>
+    </array>
     <key>NSHighResolutionCapable</key><true/>
 </dict>
 </plist>

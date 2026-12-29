@@ -91,6 +91,11 @@ struct RootView: View {
                         .fill(app.recorder.phase == .recording ? GoatTheme.ink : GoatTheme.mutedText)
                         .frame(width: 7, height: 7)
                 }
+                if section == .mouseKeyboard, app.inputSharing.hasIncomingPairingRequest {
+                    Circle()
+                        .fill(GoatTheme.ink)
+                        .frame(width: 7, height: 7)
+                }
                 if section == .library, app.library.items.count > 0 {
                     Text("\(app.library.items.count)")
                         .font(.system(size: 10.5, weight: .semibold, design: .rounded))
@@ -385,6 +390,11 @@ struct MenuBarMenu: View {
             Toggle("Stay awake with the lid closed", isOn: app.binding(\.keepAwakeWithLidClosed))
 
             Divider()
+
+            if let peer = app.inputSharing.incomingPairingPeerName {
+                Button("Approve pairing with \(peer)…") { app.showMainWindow(.mouseKeyboard) }
+                Divider()
+            }
 
             if app.inputSharing.isConnected {
                 Button(label("Move mouse and keyboard to \(app.inputSharing.peerName)", .switchMac)) { app.switchMac() }

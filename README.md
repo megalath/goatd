@@ -37,7 +37,7 @@ There is no account, no cloud and no tracking. Goatd uses the network for two th
 
 - Push the pointer off the edge of the screen to control a second Mac that also runs Goatd.
 - Text, links, pictures and PDFs you copied go along. Copied files do not.
-- The connection is encrypted, and only a Mac with your pairing code can join.
+- Click **Discover** to find your other Mac on the local network, click **Approve** on both sides, and connect automatically over an encrypted link.
 
 This is new and has not been tried on two real Macs yet, so please [report](https://github.com/megalath/goatd/issues/new) what you find. It is off until you turn it on. See [how to set it up](docs/mouse-keyboard.md).
 
