@@ -6,7 +6,7 @@ import SwiftUI
 /// The cards follow the order of setting it up: turn on, discover & approve, place.
 struct MouseKeyboardPage: View {
     @EnvironmentObject private var app: AppState
-    @State private var confirmsUnpair = false
+    @ViewState private var confirmsUnpair = false
 
     private var sharing: InputSharingManager { app.inputSharing }
 
