@@ -13,3 +13,10 @@
 - The only Goatd that may run on the developer's Mac is `/Applications/Goatd.app`. Never open a build from `dist` or another folder, and never make a test copy with its own bundle id. A second bundle id gets past the single-instance check, so it adds a second Dock icon and its own rows in Privacy & Security.
 - Test what needs a separate copy, such as updating, on a GitHub Mac, as `.github/workflows/installer.yml` does.
 - Install with `scripts/build_app.sh --install`. It signs with the release certificate, so permissions survive. Do not sign or copy a build in by hand.
+
+## Private app data
+
+- This repo is public. Nothing the developer puts into the installed Goatd may reach it: hotkeys and their text, settings, screenshots, recordings, the pairing code. Only the code that handles them does.
+- Never copy real app data into code, tests, docs, screenshots, commit messages, pull requests or issues. Use made-up content. Before a picture of Goatd goes into `docs/images`, check that everything in it is made up.
+- Never print the values in `~/Library/Application Support/Goatd`, also not to debug. If a script needs them, let it compare in memory and report only yes or no.
+- `scripts/private_data_guard.py` checks every commit and push. `scripts/test.sh` installs it. If it refuses, take the data out. Never skip it with `--no-verify`. It does not see pull request text, and it cannot read text inside a picture.
